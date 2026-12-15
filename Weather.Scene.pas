@@ -3,12 +3,12 @@
 // Сцена погоды: слои эффектов поверх экрана с общим ветром и «землёй»
 // (панелью задач). Каждый слой плавно набирает и сбрасывает интенсивность,
 // так погоды сменяют друг друга без рывков. Слой с нулевой интенсивностью
-// не считается и не рисуется.
+// не считается и не рисуется. Накопленное на земле (Cover) — общее для слоёв.
 
 interface
 
 uses
-  System.Types, System.Generics.Collections, System.Skia;
+  System.Types, System.Generics.Collections, System.Skia, Weather.Ground;
 
 type
   TWeatherScene = class;
@@ -48,6 +48,7 @@ type
     FLayers: TObjectList<TWeatherLayer>;
     FWidth, FHeight: Single;
     FGround: TRectF;
+    FCover: TGroundCover;
     FWind, FWindTarget, FWindTimer: Single;
     procedure UpdateWind(const ADeltaTime: Single);
   public
@@ -65,6 +66,8 @@ type
     property Width: Single read FWidth;
     property Height: Single read FHeight;
     property Ground: TRectF read FGround;
+    /// Что лежит на земле (сугроб, капли). Рисуется под всеми слоями
+    property Cover: TGroundCover read FCover;
     /// Общий ветер, px/s: плюс — вправо
     property Wind: Single read FWind;
   end;
@@ -124,11 +127,13 @@ constructor TWeatherScene.Create;
 begin
   inherited Create;
   FLayers := TObjectList<TWeatherLayer>.Create(True);
+  FCover := TGroundCover.Create;
 end;
 
 destructor TWeatherScene.Destroy;
 begin
   FLayers.Free;
+  FCover.Free;
   inherited;
 end;
 
@@ -157,6 +162,7 @@ begin
   if AGround = FGround then
     Exit;
   FGround := AGround;
+  FCover.SetGround(FGround);
   for var Layer in FLayers do
     Layer.DoGround(FGround);
 end;
@@ -178,7 +184,10 @@ begin
   if FWidth <= 0 then
     Exit;
   if not APaused then
+  begin
     UpdateWind(ADeltaTime);
+    FCover.Update(ADeltaTime);
+  end;
   for var Layer in FLayers do
   begin
     Layer.Fade(ADeltaTime);
@@ -189,6 +198,7 @@ end;
 
 procedure TWeatherScene.Draw(const ACanvas: ISkCanvas);
 begin
+  FCover.Draw(ACanvas);
   for var Layer in FLayers do
     if Layer.Active then
       Layer.DoDraw(ACanvas);
@@ -200,6 +210,9 @@ begin
   for var Layer in FLayers do
     if Layer.Active then
       Result := Max(Result, Layer.PreferredFps);
+  // Тающий сугроб и стекающие капли тоже движутся
+  if (Result < TWeatherLayer.DefaultFps) and not FCover.IsEmpty then
+    Result := TWeatherLayer.DefaultFps;
 end;
 
 end.

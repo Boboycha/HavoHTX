@@ -280,7 +280,7 @@
         </DelphiCompile>
         <DCCReference Include="Weather.Scene.pas"/>
         <DCCReference Include="Snowfall.Engine.pas"/>
-        <DCCReference Include="Snowfall.Drift.pas"/>
+        <DCCReference Include="Weather.Ground.pas"/>
         <DCCReference Include="Snowfall.Taskbar.pas"/>
         <DCCReference Include="Snowfall.Tray.pas"/>
         <DCCReference Include="Snowfall.Power.pas"/>

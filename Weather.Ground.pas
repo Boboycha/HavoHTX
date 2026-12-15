@@ -1,6 +1,8 @@
-﻿unit Snowfall.Drift;
+﻿unit Weather.Ground;
 
-{ Сугроб на «земле» (верхней кромке панели задач) и капли талой воды.
+{ Накопление на «земле» (верхней кромке панели задач) и капли талой воды.
+  Общее для всех слоёв: сцена владеет им, слои кладут сюда снег (дальше — град)
+  и ускоряют таяние (дождь, жара) через MeltRate.
 
   Сугроб — карта высот: столбцы шириной ColumnStep px над Ground.Top.
   Упавшая снежинка добавляет «горку» объёмом пропорционально размеру.
@@ -23,7 +25,7 @@ type
     Alive: Boolean;
   end;
 
-  TSnowDrift = class
+  TGroundCover = class
   public const
     ColumnStep = 2;        // px на столбец
     MaxHeight = 40;        // px, предел высоты сугроба
@@ -34,6 +36,7 @@ type
     Gravity = 900;         // px/s² для капель
     MaxDrops = 48;
   private
+    FMeltRate: Single;
     FGround: TRectF;
     FHeights: TArray<Single>;
     FDrops: array[0..MaxDrops - 1] of TDrop;
@@ -64,6 +67,8 @@ type
     procedure Update(const ADeltaTime: Single);
     procedure Draw(const ACanvas: ISkCanvas);
     property Ground: TRectF read FGround;
+    /// Множитель таяния: 1 — обычное, больше — дождь или жара
+    property MeltRate: Single read FMeltRate write FMeltRate;
   end;
 
 implementation
@@ -71,11 +76,12 @@ implementation
 uses
   System.Math;
 
-{ TSnowDrift }
+{ TGroundCover }
 
-constructor TSnowDrift.Create;
+constructor TGroundCover.Create;
 begin
   inherited;
+  FMeltRate := 1;
   FPaint := TSkPaint.Create;
   FPaint.AntiAlias := True;
 
@@ -93,7 +99,7 @@ begin
   FHighlightPaint.Color := $E0FFFFFF;
 end;
 
-procedure TSnowDrift.SetGround(const AGround: TRectF);
+procedure TGroundCover.SetGround(const AGround: TRectF);
 var
   Count: Integer;
 begin
@@ -110,7 +116,7 @@ begin
   FGround := AGround;
 end;
 
-function TSnowDrift.IsEmpty: Boolean;
+function TGroundCover.IsEmpty: Boolean;
 begin
   Result := FMaxHeight < 0.3;
   if Result then
@@ -119,19 +125,19 @@ begin
         Exit(False);
 end;
 
-procedure TSnowDrift.Clear;
+procedure TGroundCover.Clear;
 begin
   for var I := 0 to High(FHeights) do
     FHeights[I] := 0;
   FMaxHeight := 0;
 end;
 
-function TSnowDrift.ColumnOf(const AX: Single): Integer;
+function TGroundCover.ColumnOf(const AX: Single): Integer;
 begin
   Result := Round((AX - FGround.Left) / ColumnStep);
 end;
 
-function TSnowDrift.SurfaceAt(const AX: Single): Single;
+function TGroundCover.SurfaceAt(const AX: Single): Single;
 var
   I: Integer;
 begin
@@ -141,7 +147,7 @@ begin
   Result := FGround.Top - FHeights[I];
 end;
 
-procedure TSnowDrift.Deposit(const AX, ASize: Single);
+procedure TGroundCover.Deposit(const AX, ASize: Single);
 var
   Half, Amp, D: Single;
   First, Last: Integer;
@@ -161,7 +167,7 @@ begin
   end;
 end;
 
-procedure TSnowDrift.Relax;
+procedure TGroundCover.Relax;
 var
   Limit, Diff, Move: Single;
 begin
@@ -189,7 +195,7 @@ begin
   end;
 end;
 
-procedure TSnowDrift.Smooth(const ADeltaTime: Single);
+procedure TGroundCover.Smooth(const ADeltaTime: Single);
 var
   K, Prev, Cur: Single;
 begin
@@ -206,7 +212,7 @@ begin
   end;
 end;
 
-procedure TSnowDrift.Melt(const ADeltaTime: Single);
+procedure TGroundCover.Melt(const ADeltaTime: Single);
 var
   Loss: Single;
 begin
@@ -214,7 +220,7 @@ begin
   for var I := 0 to High(FHeights) do
     if FHeights[I] > 0 then
     begin
-      Loss := Min(FHeights[I], (MeltLinear + FHeights[I] * MeltK) * ADeltaTime);
+      Loss := Min(FHeights[I], (MeltLinear + FHeights[I] * MeltK) * FMeltRate * ADeltaTime);
       FHeights[I] := FHeights[I] - Loss;
       FMeltAccum := FMeltAccum + Loss * ColumnStep;
       if FHeights[I] > FMaxHeight then
@@ -227,7 +233,7 @@ begin
   end;
 end;
 
-procedure TSnowDrift.SpawnDrop;
+procedure TGroundCover.SpawnDrop;
 var
   Best, Col: Integer;
 begin
@@ -254,7 +260,7 @@ begin
     end;
 end;
 
-procedure TSnowDrift.UpdateDrops(const ADeltaTime: Single);
+procedure TGroundCover.UpdateDrops(const ADeltaTime: Single);
 begin
   for var I := 0 to High(FDrops) do
   begin
@@ -273,7 +279,7 @@ begin
   end;
 end;
 
-procedure TSnowDrift.Update(const ADeltaTime: Single);
+procedure TGroundCover.Update(const ADeltaTime: Single);
 begin
   if Length(FHeights) = 0 then
     Exit;
@@ -283,7 +289,7 @@ begin
   UpdateDrops(ADeltaTime);
 end;
 
-procedure TSnowDrift.Draw(const ACanvas: ISkCanvas);
+procedure TGroundCover.Draw(const ACanvas: ISkCanvas);
 var
   Builder: ISkPathBuilder;
   Path: ISkPath;

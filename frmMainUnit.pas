@@ -134,7 +134,7 @@ begin
   case ACommand of
     tcPause:      FPaused := FTray.Paused;
     tcAddFlake:   FSnow.AddFlake;
-    tcClearDrift: FSnow.Drift.Clear;
+    tcClearDrift: FScene.Cover.Clear;
     tcExit:       Close;
   end;
 end;
