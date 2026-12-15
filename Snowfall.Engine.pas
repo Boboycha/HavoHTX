@@ -9,7 +9,8 @@
 interface
 
 uses
-  System.Types, System.UITypes, System.Generics.Collections, System.Skia;
+  System.Types, System.UITypes, System.Generics.Collections, System.Skia,
+  Snowfall.Drift;
 
 type
   TSnowflake = class
@@ -44,6 +45,7 @@ type
     FSampling: TSkSamplingOptions;
     FWidth, FHeight: Single;
     FWind, FWindTarget, FWindTimer: Single;
+    FDrift: TSnowDrift;
     procedure BuildSprites(const ACount: Integer);
     class function RandomGlowColor: TAlphaColor; static;
     procedure Respawn(const AFlake: TSnowflake);
@@ -61,6 +63,8 @@ type
     procedure SetViewport(const AWidth, AHeight: Single);
     procedure Update(const ADeltaTime: Single; const AFalling, ASpinning: Boolean);
     procedure Draw(const ACanvas: ISkCanvas);
+    /// Сугроб: задайте Drift.SetGround, чтобы снег копился на «земле».
+    property Drift: TSnowDrift read FDrift;
   end;
 
 implementation
@@ -82,6 +86,7 @@ constructor TSnowfall.Create(const AFlakeCount, AVariantCount: Integer);
 begin
   inherited Create;
   FFlakes := TObjectList<TSnowflake>.Create(True);
+  FDrift := TSnowDrift.Create;
   FPaint := TSkPaint.Create;
   FPaint.AntiAlias := True;
   FSampling := TSkSamplingOptions.Medium; // линейная + mipmap: чисто при уменьшении
@@ -93,6 +98,7 @@ end;
 destructor TSnowfall.Destroy;
 begin
   FFlakes.Free;
+  FDrift.Free;
   inherited;
 end;
 
@@ -163,12 +169,15 @@ end;
 
 procedure TSnowfall.Update(const ADeltaTime: Single; const AFalling, ASpinning: Boolean);
 var
-  KeepY: Single;
+  KeepY, Surface: Single;
 begin
   if FWidth <= 0 then
     Exit;
   if AFalling then
+  begin
     UpdateWind(ADeltaTime);
+    FDrift.Update(ADeltaTime);
+  end;
 
   for var Flake in FFlakes do
   begin
@@ -182,7 +191,13 @@ begin
     Flake.X := Flake.X + (FWind * (0.4 + 0.6 * Flake.Depth) + Sin(Flake.SwayPhase) * Flake.SwayAmp) * ADeltaTime;
     Flake.Y := Flake.Y + Flake.FallSpeed * ADeltaTime;
 
-    if Flake.Y - Flake.Margin > FHeight then
+    Surface := FDrift.SurfaceAt(Flake.X);
+    if not IsNan(Surface) and (Flake.Y + Flake.Size * 0.3 >= Surface) then
+    begin                                  // легла на сугроб: добавляет снега, новая сверху
+      FDrift.Deposit(Flake.X, Flake.Size);
+      Respawn(Flake);
+    end
+    else if Flake.Y - Flake.Margin > FHeight then
       Respawn(Flake)                       // упала: новая сверху
     else if Flake.X < -Flake.Margin then
     begin                                  // ушла влево: появляется справа на той же высоте
@@ -205,6 +220,7 @@ procedure TSnowfall.Draw(const ACanvas: ISkCanvas);
 var
   G, H: Single;
 begin
+  FDrift.Draw(ACanvas); // сугроб и капли позади падающих снежинок
   for var Flake in FFlakes do
   begin
     ACanvas.Save;
