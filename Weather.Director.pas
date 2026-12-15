@@ -7,7 +7,7 @@
 interface
 
 uses
-  System.SysUtils, Weather.Presets, Weather.Scene, Snowfall.Engine;
+  System.SysUtils, Weather.Presets, Weather.Scene;
 
 type
   TWeatherDirector = class
@@ -16,7 +16,7 @@ type
     DemoFade = 4;          // с на переход в демо
   private
     FScene: TWeatherScene;
-    FSnow: TSnowfall;
+    FLayers: array[TLayerKind] of TWeatherLayer;
     FMode: TWeatherMode;
     FPreset: TWeatherPreset;
     FIntensity: Single;
@@ -27,7 +27,9 @@ type
     procedure SetDemo(const AValue: Boolean);
     procedure Changed;
   public
-    constructor Create(const AScene: TWeatherScene; const ASnow: TSnowfall);
+    constructor Create(const AScene: TWeatherScene);
+    /// Слой этого вида; погоды задают ему силу. Слой принадлежит сцене
+    function Register<T: TWeatherLayer>(const AKind: TLayerKind; const ALayer: T): T;
     procedure SetPreset(const APreset: TWeatherPreset; const AFadeSeconds: Single = 3);
     /// Общий множитель силы погоды из настроек, 0..1
     procedure SetIntensity(const AValue: Single; const AFadeSeconds: Single = 1);
@@ -47,11 +49,10 @@ implementation
 uses
   System.Math;
 
-constructor TWeatherDirector.Create(const AScene: TWeatherScene; const ASnow: TSnowfall);
+constructor TWeatherDirector.Create(const AScene: TWeatherScene);
 begin
   inherited Create;
   FScene := AScene;
-  FSnow := ASnow;
   FIntensity := 1;
   FPreset := wpSnow;
 end;
@@ -61,8 +62,17 @@ var
   Params: TPresetParams;
 begin
   Params := PresetParams[FPreset];
-  FSnow.FadeTo(Params.Snow * FIntensity, AFadeSeconds);
+  for var Kind := Low(TLayerKind) to High(TLayerKind) do
+    if FLayers[Kind] <> nil then
+      FLayers[Kind].FadeTo(Params.Layers[Kind] * FIntensity, AFadeSeconds);
   FScene.WindScale := Params.Wind;
+  FScene.Cover.MeltRate := Params.Melt;
+end;
+
+function TWeatherDirector.Register<T>(const AKind: TLayerKind; const ALayer: T): T;
+begin
+  FLayers[AKind] := ALayer;
+  Result := ALayer;
 end;
 
 procedure TWeatherDirector.Changed;
@@ -94,7 +104,7 @@ begin
   if FMode <> wmOnline then
     Exit;
   FPreset := PresetFromReport(AReport);
-  FSnow.FadeTo(PresetParams[FPreset].Snow * FIntensity, DemoFade);
+  Apply(DemoFade);
   FScene.WindScale := WindScaleFromReport(AReport);
   Changed;
 end;

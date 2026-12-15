@@ -5,7 +5,7 @@ interface
 uses
   System.SysUtils, System.Types, System.UITypes, System.Classes, System.Diagnostics,
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Skia, System.Skia,
-  FMX.DisplayLink, Weather.Presets, Weather.Scene, Snowfall.Engine, Weather.Director,
+  FMX.DisplayLink, Weather.Presets, Weather.Scene, Snowfall.Engine, Weather.Director, Weather.Heat,
   Havo.Settings
   {$IFDEF MSWINDOWS}, Snowfall.Tray, Snowfall.Power, Havo.SettingsForm{$ENDIF};
 
@@ -77,8 +77,15 @@ begin
   FullScreen := True;
   Randomize;
   FScene := TWeatherScene.Create;
-  FSnow := FScene.Add(TSnowfall.Create(FlakeCount, VariantCount));
-  FDirector := TWeatherDirector.Create(FScene, FSnow);
+  FDirector := TWeatherDirector.Create(FScene);
+  // Порядок добавления — порядок рисования: фон и дымка снизу, частицы сверху.
+  // Слои создаются с нулевой силой, её задаёт погода
+  FDirector.Register(lkVignette, FScene.Add(TVignette.Create));
+  FDirector.Register(lkDust, FScene.Add(TDustHaze.Create));
+  FDirector.Register(lkSun, FScene.Add(TSunLayer.Create));
+  FDirector.Register(lkHaze, FScene.Add(THeatHaze.Create));
+  FDirector.Register(lkSweat, FScene.Add(TSweatLayer.Create));
+  FSnow := FDirector.Register(lkSnow, FScene.Add(TSnowfall.Create(FlakeCount, VariantCount)));
   FDirector.OnChange := SyncTray; // демо сменило погоду
   FSettings.Load;
   ApplySettings(FSettings, 0, True);

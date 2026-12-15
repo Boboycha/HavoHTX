@@ -9,6 +9,7 @@ uses
   Weather.Director in 'Weather.Director.pas',
   Snowfall.Engine in 'Snowfall.Engine.pas',
   Weather.Ground in 'Weather.Ground.pas',
+  Weather.Heat in 'Weather.Heat.pas',
   Snowfall.Taskbar in 'Snowfall.Taskbar.pas',
   Snowfall.Tray in 'Snowfall.Tray.pas',
   Snowfall.Power in 'Snowfall.Power.pas',
