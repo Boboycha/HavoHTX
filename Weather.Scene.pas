@@ -36,6 +36,8 @@ type
     function Active: Boolean; virtual;
     /// Сколько кадров в секунду нужно слою; медленным эффектам хватает 15–20
     function PreferredFps: Integer; virtual;
+    /// Сплошной слой (туман, смог, иней): у курсора в нём прорезается мягкая «дырка»
+    function CutsHoleAtCursor: Boolean; virtual;
     property Scene: TWeatherScene read FScene;
     property Intensity: Single read FIntensity;
     property TargetIntensity: Single read FTarget;
@@ -51,6 +53,9 @@ type
     FCover: TGroundCover;
     FWind, FWindTarget, FWindTimer: Single;
     FWindScale: Single;
+    FCursor: TPointF;
+    FCursorRadius: Single;
+    FHolePaint: ISkPaint;
     procedure SetWindScale(const AValue: Single);
     procedure UpdateWind(const ADeltaTime: Single);
   public
@@ -74,6 +79,10 @@ type
     property Wind: Single read FWind;
     /// Сила порывов: 1 — обычный ветер, 0 — штиль, 2–3 — метель
     property WindScale: Single read FWindScale write SetWindScale;
+    /// Курсор в координатах сцены; радиус 0 — очистка у мыши выключена
+    procedure SetCursor(const APos: TPointF; const ARadius: Single);
+    property Cursor: TPointF read FCursor;
+    property CursorRadius: Single read FCursorRadius;
   end;
 
 implementation
@@ -120,6 +129,11 @@ begin
     FFadeRate := 1 / ASeconds;
 end;
 
+function TWeatherLayer.CutsHoleAtCursor: Boolean;
+begin
+  Result := False;
+end;
+
 function TWeatherLayer.PreferredFps: Integer;
 begin
   Result := DefaultFps;
@@ -133,6 +147,12 @@ begin
   FLayers := TObjectList<TWeatherLayer>.Create(True);
   FCover := TGroundCover.Create;
   FWindScale := 1;
+  // «Дырка»: единичный радиальный градиент, режим DstOut стирает уже нарисованное.
+  // Строится один раз, в кадре только сдвиг и масштаб
+  FHolePaint := TSkPaint.Create;
+  FHolePaint.Blender := TSkBlender.MakeMode(TSkBlendMode.DestOut);
+  FHolePaint.Shader := TSkShader.MakeGradientRadial(PointF(0, 0), 1,
+    [$FF000000, $C0000000, $00000000], [0, 0.55, 1]);
 end;
 
 destructor TWeatherScene.Destroy;
@@ -215,6 +235,23 @@ begin
   for var Layer in FLayers do
     if Layer.Active then
       Layer.DoDraw(ACanvas);
+  if FCursorRadius > 0 then
+    for var Layer in FLayers do
+      if Layer.Active and Layer.CutsHoleAtCursor then
+      begin
+        ACanvas.Save;
+        ACanvas.Translate(FCursor.X, FCursor.Y);
+        ACanvas.Scale(FCursorRadius, FCursorRadius);
+        ACanvas.DrawCircle(PointF(0, 0), 1, FHolePaint);
+        ACanvas.Restore;
+        Break; // одна дырка на всё, что под ней
+      end;
+end;
+
+procedure TWeatherScene.SetCursor(const APos: TPointF; const ARadius: Single);
+begin
+  FCursor := APos;
+  FCursorRadius := Max(0, ARadius);
 end;
 
 function TWeatherScene.PreferredFps: Integer;

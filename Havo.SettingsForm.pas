@@ -157,11 +157,10 @@ begin
   FTop := FTop + RowH + 4;
 
   AddLabel('Мышь', True);
-  FMouse := AddCheck('Частицы расступаются вокруг курсора (скоро)');
-  FMouse.Enabled := False;
+  FMouse := AddCheck('Погода расступается вокруг курсора');
+  AddLabel('Радиус');
   FRadius := AddTrack(400);
   FRadius.Min := 40;
-  FRadius.Enabled := False;
   FTop := FTop + RowH;
 
   AddLabel('Звук', True);

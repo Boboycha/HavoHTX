@@ -60,7 +60,7 @@ MSYS_NO_PATHCONV=1 "/d/Progs/Embarcadero/Studio/37.0/bin/dcc64.exe" -B -Q \
 |---|---|
 | `frmMainUnit` | форма на весь экран, `WS_EX_TRANSPARENT`; кадр: `dt` → земля → `Scene.Update` → `Scene.Draw` |
 | `Weather.Presets` | погоды (`TWeatherPreset`: Ясно, Лёгкий снег, Снегопад, Метель) и их параметры; `TWeatherReport` и коды WMO → погода для режима Онлайн |
-| `Weather.Scene` | `TWeatherLayer` (интенсивность 0..1, плавное затухание, `PreferredFps`) и `TWeatherScene`: слои, общий ветер, «земля» и `Cover` |
+| `Weather.Scene` | `TWeatherLayer` (интенсивность 0..1, плавное затухание, `PreferredFps`) и `TWeatherScene`: слои, общий ветер, «земля» и `Cover`, курсор (`SetCursor`) и мягкая «дырка» у него |
 | `Weather.Director` | кто задаёт погоду: оффлайн — выбор или демо (каждые 20 с), онлайн — `ApplyReport`; плавные переходы |
 | `Snowfall.Engine` | слой снега `TSnowfall`: пул (интенсивность = доля живых снежинок), процедурные спрайты, приземление в `Scene.Cover` |
 | `Weather.Ground` | `TGroundCover` — накопление на земле (карта высот над панелью задач), таяние с множителем `MeltRate`, капли; общее для слоёв, принадлежит сцене |

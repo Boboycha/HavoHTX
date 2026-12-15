@@ -39,6 +39,7 @@ type
     MaxSize = 48;
     SpriteSize = 96;       // разрешение спрайта, px
     GlowScale = 1.8;       // во сколько раз спрайт свечения больше снежинки
+    CursorPush = 900;      // px/s у самого курсора
   private
     FFlakes: TObjectList<TSnowflake>;
     FAliveCount: Integer;
@@ -202,6 +203,8 @@ procedure TSnowfall.Update(const ADeltaTime: Single; const AFalling, ASpinning: 
 var
   KeepY, Surface, Wind: Single;
   Cover: TGroundCover;
+  Cur: TPointF;
+  CurR, DX, DY, Dist2, Push: Single;
 begin
   if FWidth <= 0 then
     Exit;
@@ -213,6 +216,8 @@ begin
   end;
   Wind := Scene.Wind;
   Cover := Scene.Cover;
+  Cur := Scene.Cursor;
+  CurR := Scene.CursorRadius;
 
   for var Flake in FFlakes do
   begin
@@ -227,6 +232,21 @@ begin
     Flake.SwayPhase := Flake.SwayPhase + Flake.SwayFreq * ADeltaTime;
     Flake.X := Flake.X + (Wind * (0.4 + 0.6 * Flake.Depth) + Sin(Flake.SwayPhase) * Flake.SwayAmp) * ADeltaTime;
     Flake.Y := Flake.Y + Flake.FallSpeed * ADeltaTime;
+
+    // Курсор расталкивает: сильнее у центра, на краю круга ноль.
+    // Падающие сверху копятся на «зонтике» — там толчок равен падению
+    if CurR > 0 then
+    begin
+      DX := Flake.X - Cur.X;
+      DY := Flake.Y - Cur.Y;
+      Dist2 := DX * DX + DY * DY;
+      if (Dist2 < CurR * CurR) and (Dist2 > 0.01) then
+      begin
+        Push := CursorPush * (1 - Sqrt(Dist2) / CurR) * ADeltaTime / Sqrt(Dist2);
+        Flake.X := Flake.X + DX * Push;
+        Flake.Y := Flake.Y + DY * Push;
+      end;
+    end;
 
     Surface := Cover.SurfaceAt(Flake.X);
     if not IsNan(Surface) and (Flake.Y + Flake.Size * 0.3 >= Surface) then

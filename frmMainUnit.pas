@@ -304,6 +304,11 @@ begin
 
   UpdateGround(DeltaTime);
   FScene.SetViewport(ADest.Width, ADest.Height);
+  // Курсор — раз в кадр; дёшево, никаких хуков
+  if FSettings.MouseClear then
+    FScene.SetCursor(ScreenToClient(Screen.MousePos), FSettings.MouseRadius)
+  else
+    FScene.SetCursor(TPointF.Zero, 0);
   if not FPaused then
     FDirector.Update(DeltaTime);
   FScene.Update(DeltaTime, FPaused);
