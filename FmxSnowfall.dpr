@@ -1,4 +1,4 @@
-﻿program TEffectsTest;
+﻿program FmxSnowfall;
 
 uses
   System.StartUpCopy,
