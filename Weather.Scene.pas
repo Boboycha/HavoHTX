@@ -53,6 +53,7 @@ type
     FCover: TGroundCover;
     FWind, FWindTarget, FWindTimer: Single;
     FWindScale: Single;
+    FAqi: Integer;
     FCursor: TPointF;
     FCursorRadius: Single;
     FHolePaint: ISkPaint;
@@ -79,6 +80,8 @@ type
     property Wind: Single read FWind;
     /// Сила порывов: 1 — обычный ветер, 0 — штиль, 2–3 — метель
     property WindScale: Single read FWindScale write SetWindScale;
+    /// Индекс качества воздуха (US AQI) для смога и индикатора; -1 — неизвестен
+    property Aqi: Integer read FAqi write FAqi;
     /// Курсор в координатах сцены; радиус 0 — очистка у мыши выключена
     procedure SetCursor(const APos: TPointF; const ARadius: Single);
     property Cursor: TPointF read FCursor;
@@ -147,6 +150,7 @@ begin
   FLayers := TObjectList<TWeatherLayer>.Create(True);
   FCover := TGroundCover.Create;
   FWindScale := 1;
+  FAqi := -1;
   // «Дырка»: единичный радиальный градиент, режим DstOut стирает уже нарисованное.
   // Строится один раз, в кадре только сдвиг и масштаб
   FHolePaint := TSkPaint.Create;

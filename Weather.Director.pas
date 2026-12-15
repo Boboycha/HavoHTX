@@ -67,6 +67,7 @@ begin
       FLayers[Kind].FadeTo(Params.Layers[Kind] * FIntensity, AFadeSeconds);
   FScene.WindScale := Params.Wind;
   FScene.Cover.MeltRate := Params.Melt;
+  FScene.Aqi := Params.Aqi;
 end;
 
 function TWeatherDirector.Register<T>(const AKind: TLayerKind; const ALayer: T): T;
@@ -106,6 +107,12 @@ begin
   FPreset := PresetFromReport(AReport);
   Apply(DemoFade);
   FScene.WindScale := WindScaleFromReport(AReport);
+  // Реальный ИКВ задаёт плотность смога и взвеси сверх погоды
+  FScene.Aqi := AReport.Aqi;
+  if AReport.Aqi >= 0 then
+    for var Kind in [lkSmog, lkParticles] do
+      if FLayers[Kind] <> nil then
+        FLayers[Kind].FadeTo(EnsureRange((AReport.Aqi - 50) / 150, 0, 1) * FIntensity, DemoFade);
   Changed;
 end;
 

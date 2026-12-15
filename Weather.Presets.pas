@@ -11,15 +11,16 @@ type
   /// Оффлайн — погоду выбирает пользователь (или демо); онлайн — провайдер погоды
   TWeatherMode = (wmOffline, wmOnline);
 
-  TWeatherPreset = (wpClear, wpLightSnow, wpSnow, wpBlizzard, wpHeat, wpDust);
+  TWeatherPreset = (wpClear, wpLightSnow, wpSnow, wpBlizzard, wpHeat, wpDust, wpSmog);
 
   /// Слои, которыми управляют погоды; новый эффект — новый вид здесь
-  TLayerKind = (lkSnow, lkHaze, lkDust, lkSun, lkVignette, lkSweat);
+  TLayerKind = (lkSnow, lkHaze, lkDust, lkSun, lkVignette, lkSweat, lkSmog, lkParticles);
 
   TPresetParams = record
     Layers: array[TLayerKind] of Single; // сила каждого слоя 0..1
     Wind: Single;          // сила порывов, см. TWeatherScene.WindScale
     Melt: Single;          // множитель таяния сугроба, см. TGroundCover.MeltRate
+    Aqi: Integer;          // ИКВ погоды в оффлайне (индикатор, цвет смога)
   end;
 
   /// Отчёт провайдера погоды (этап 6). Коды — WMO, как у Open-Meteo.
@@ -32,16 +33,17 @@ type
 
 const
   PresetNames: array[TWeatherPreset] of string = (
-    'Ясно', 'Лёгкий снег', 'Снегопад', 'Метель', 'Жара', 'Пыльная мгла');
+    'Ясно', 'Лёгкий снег', 'Снегопад', 'Метель', 'Жара', 'Пыльная мгла', 'Смог');
 
-  //                          снег  марево пыль  солнце виньетка пот
+  //                       снег марево пыль солнце виньетка пот смог взвесь
   PresetParams: array[TWeatherPreset] of TPresetParams = (
-    (Layers: (0,    0,     0,    0,     0,       0);   Wind: 0.3; Melt: 1),
-    (Layers: (0.3,  0,     0,    0,     0,       0);   Wind: 0.5; Melt: 1),
-    (Layers: (1,    0,     0,    0,     0,       0);   Wind: 1;   Melt: 1),
-    (Layers: (1,    0,     0,    0,     0,       0);   Wind: 2.8; Melt: 1),
-    (Layers: (0,    1,     0,    1,     1,       1);   Wind: 0.2; Melt: 8),
-    (Layers: (0,    0.5,   1,    0.4,   0.5,     0);   Wind: 1.3; Melt: 3));
+    (Layers: (0,   0,   0,   0,   0,   0,  0,   0);   Wind: 0.3; Melt: 1; Aqi: 35),
+    (Layers: (0.3, 0,   0,   0,   0,   0,  0,   0);   Wind: 0.5; Melt: 1; Aqi: 30),
+    (Layers: (1,   0,   0,   0,   0,   0,  0,   0);   Wind: 1;   Melt: 1; Aqi: 25),
+    (Layers: (1,   0,   0,   0,   0,   0,  0,   0);   Wind: 2.8; Melt: 1; Aqi: 20),
+    (Layers: (0,   1,   0,   1,   1,   1,  0,   0);   Wind: 0.2; Melt: 8; Aqi: 75),
+    (Layers: (0,   0.5, 1,   0.4, 0.5, 0,  0.3, 0.5); Wind: 1.3; Melt: 3; Aqi: 165),
+    (Layers: (0,   0,   0,   0.2, 0,   0,  1,   1);   Wind: 0.1; Melt: 1; Aqi: 185));
 
 function PresetFromReport(const AReport: TWeatherReport): TWeatherPreset;
 /// Сила порывов по реальному ветру

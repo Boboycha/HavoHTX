@@ -68,6 +68,7 @@ MSYS_NO_PATHCONV=1 "/d/Progs/Embarcadero/Studio/37.0/bin/dcc64.exe" -B -Q \
 | `Snowfall.Engine` | слой снега `TSnowfall`: пул (интенсивность = доля живых снежинок), процедурные спрайты, приземление в `Scene.Cover` |
 | `Weather.Ground` | `TGroundCover` — накопление на земле (карта высот над панелью задач), таяние с множителем `MeltRate`, капли; общее для слоёв, принадлежит сцене |
 | `Weather.Heat` | жара и пыль: `THeatHaze` (марево), `TDustHaze` (мгла), `TSunLayer`, `TVignette`, `TSweatLayer` («пот») |
+| `Weather.Air` | ИКВ: `TSmogLayer` (цвет по категории US AQI), `TParticlesLayer` (PM), `TAqiIndicator` (табличка в углу, по настройке) |
 | `Snowfall.Taskbar` | положение панели задач (`SHAppBarMessage`) в логических px |
 | `Snowfall.Tray` | значок в трее и меню: Настройки…, Погода ▸, Демо ▸ (смена по кругу, добавить снежинку, растопить сугроб), Пауза, Выход |
 | `Snowfall.Power` | автопауза и батарея: блокировка, экран, питание — события Windows; полноэкранное приложение — опрос раз в 1 с |

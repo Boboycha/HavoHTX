@@ -10,6 +10,7 @@ uses
   Snowfall.Engine in 'Snowfall.Engine.pas',
   Weather.Ground in 'Weather.Ground.pas',
   Weather.Heat in 'Weather.Heat.pas',
+  Weather.Air in 'Weather.Air.pas',
   Snowfall.Taskbar in 'Snowfall.Taskbar.pas',
   Snowfall.Tray in 'Snowfall.Tray.pas',
   Snowfall.Power in 'Snowfall.Power.pas',

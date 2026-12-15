@@ -5,7 +5,7 @@ interface
 uses
   System.SysUtils, System.Types, System.UITypes, System.Classes, System.Diagnostics,
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Skia, System.Skia,
-  FMX.DisplayLink, Weather.Presets, Weather.Scene, Snowfall.Engine, Weather.Director, Weather.Heat,
+  FMX.DisplayLink, Weather.Presets, Weather.Scene, Snowfall.Engine, Weather.Director, Weather.Heat, Weather.Air,
   Havo.Settings
   {$IFDEF MSWINDOWS}, Snowfall.Tray, Snowfall.Power, Havo.SettingsForm{$ENDIF};
 
@@ -28,6 +28,7 @@ type
     FScene: TWeatherScene;
     FSnow: TSnowfall;      // принадлежит сцене
     FDirector: TWeatherDirector;
+    FAqiBadge: TAqiIndicator; // принадлежит сцене; включается настройкой, не погодой
     FSnowBox: TSkAnimatedPaintBox;
     FClock: TStopwatch;
     FLastTime: Double;
@@ -85,7 +86,10 @@ begin
   FDirector.Register(lkSun, FScene.Add(TSunLayer.Create));
   FDirector.Register(lkHaze, FScene.Add(THeatHaze.Create));
   FDirector.Register(lkSweat, FScene.Add(TSweatLayer.Create));
+  FDirector.Register(lkSmog, FScene.Add(TSmogLayer.Create));
+  FDirector.Register(lkParticles, FScene.Add(TParticlesLayer.Create));
   FSnow := FDirector.Register(lkSnow, FScene.Add(TSnowfall.Create(FlakeCount, VariantCount)));
+  FAqiBadge := FScene.Add(TAqiIndicator.Create);
   FDirector.OnChange := SyncTray; // демо сменило погоду
   FSettings.Load;
   ApplySettings(FSettings, 0, True);
@@ -246,6 +250,8 @@ begin
     FDirector.SetIntensity(FSettings.Intensity / 100, AFadeSeconds);
   if AInitial or (FSettings.Weather <> Old.Weather) then
     FDirector.SetPreset(FSettings.Weather, AFadeSeconds);
+  if AInitial or (FSettings.ShowAqi <> Old.ShowAqi) then
+    FAqiBadge.FadeTo(IfThen(FSettings.ShowAqi, 1, 0), AFadeSeconds);
   SyncTray;
   ApplyFrameRate;
 end;

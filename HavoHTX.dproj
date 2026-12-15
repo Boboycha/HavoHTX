@@ -284,6 +284,7 @@
         <DCCReference Include="Snowfall.Engine.pas"/>
         <DCCReference Include="Weather.Ground.pas"/>
         <DCCReference Include="Weather.Heat.pas"/>
+        <DCCReference Include="Weather.Air.pas"/>
         <DCCReference Include="Snowfall.Taskbar.pas"/>
         <DCCReference Include="Snowfall.Tray.pas"/>
         <DCCReference Include="Snowfall.Power.pas"/>

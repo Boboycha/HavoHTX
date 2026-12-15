@@ -18,6 +18,7 @@ type
     FOffline, FOnline: TRadioButton;
     FWeather: TComboBox;
     FDemo: TCheckBox;
+    FShowAqi: TCheckBox;
     FIntensity: TTrackBar;
     FIntensityText: TLabel;
     FFps: TComboBox;
@@ -146,6 +147,7 @@ begin
   FIntensityText.SetBounds(FormW - Pad - 48, FTop, 48, RowH);
   FIntensityText.TextSettings.HorzAlign := TTextAlign.Trailing;
   FTop := FTop + RowH;
+  FShowAqi := AddCheck('Индикатор качества воздуха (ИКВ) в углу');
 
   AddLabel('Частота кадров', True);
   FFps := TComboBox.Create(Self);
@@ -188,6 +190,7 @@ begin
     FOnline.IsChecked := FSettings.Mode = wmOnline;
     FWeather.ItemIndex := Ord(FSettings.Weather);
     FDemo.IsChecked := FSettings.Demo;
+    FShowAqi.IsChecked := FSettings.ShowAqi;
     FIntensity.Value := FSettings.Intensity;
     FIntensityText.Text := Format('%d%%', [FSettings.Intensity]);
     FFps.ItemIndex := 0;
@@ -213,6 +216,7 @@ begin
   if FWeather.ItemIndex >= 0 then
     FSettings.Weather := TWeatherPreset(FWeather.ItemIndex);
   FSettings.Demo := FDemo.IsChecked;
+  FSettings.ShowAqi := FShowAqi.IsChecked;
   FSettings.Intensity := Round(FIntensity.Value);
   FIntensityText.Text := Format('%d%%', [FSettings.Intensity]);
   if FFps.ItemIndex >= 0 then
