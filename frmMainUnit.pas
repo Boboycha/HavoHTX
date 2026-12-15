@@ -5,7 +5,8 @@ interface
 uses
   System.SysUtils, System.Types, System.UITypes, System.Classes, System.Diagnostics,
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Skia, System.Skia,
-  FMX.DisplayLink, Weather.Scene, Snowfall.Engine, Havo.Settings
+  FMX.DisplayLink, Weather.Presets, Weather.Scene, Snowfall.Engine, Weather.Director,
+  Havo.Settings
   {$IFDEF MSWINDOWS}, Snowfall.Tray, Snowfall.Power, Havo.SettingsForm{$ENDIF};
 
 type
@@ -26,6 +27,7 @@ type
   private
     FScene: TWeatherScene;
     FSnow: TSnowfall;      // принадлежит сцене
+    FDirector: TWeatherDirector;
     FSnowBox: TSkAnimatedPaintBox;
     FClock: TStopwatch;
     FLastTime: Double;
@@ -46,7 +48,10 @@ type
     {$ENDIF}
     procedure DisplayTick(const ATime, ADeltaTime: Double);
     procedure ApplyFrameRate;
-    procedure ApplySettings(const ASettings: TSettings; const AFadeSeconds: Single);
+    procedure ApplySettings(const ASettings: TSettings; const AFadeSeconds: Single;
+      const AInitial: Boolean = False);
+    procedure SettingsChangedOutside;
+    procedure SyncTray;
     procedure UpdateGround(const ADeltaTime: Double);
     procedure SnowBoxAnimationDraw(ASender: TObject; const ACanvas: ISkCanvas;
       const ADest: TRectF; const AProgress: Double; const AOpacity: Single);
@@ -73,8 +78,10 @@ begin
   Randomize;
   FScene := TWeatherScene.Create;
   FSnow := FScene.Add(TSnowfall.Create(FlakeCount, VariantCount));
+  FDirector := TWeatherDirector.Create(FScene, FSnow);
+  FDirector.OnChange := SyncTray; // демо сменило погоду
   FSettings.Load;
-  ApplySettings(FSettings, 0);
+  ApplySettings(FSettings, 0, True);
 
   // Один холст Skia на весь экран. Кадры приходят от системы анимации FMX
   // (без TTimer и OnIdle), скорость считается по реальному времени.
@@ -88,6 +95,16 @@ begin
   {$IFDEF MSWINDOWS}
   FTray := TSnowTray.Create('HavoHTX');
   FTray.OnCommand := TrayCommand;
+  for var Preset := Low(TWeatherPreset) to High(TWeatherPreset) do
+    FTray.WeatherNames := FTray.WeatherNames + [PresetNames[Preset]];
+  FTray.OnWeather :=
+    procedure(AIndex: Integer)
+    begin
+      FSettings.Weather := TWeatherPreset(AIndex);
+      FDirector.SetPreset(FSettings.Weather);
+      SettingsChangedOutside;
+    end;
+  SyncTray;
   FPower := TPowerWatcher.Create;
   FPower.OnChange := PowerChanged;
   PowerChanged(nil);
@@ -114,6 +131,7 @@ begin
   FPower.Free;
   FTray.Free;
   {$ENDIF}
+  FDirector.Free;
   FScene.Free;
 end;
 
@@ -143,6 +161,12 @@ begin
   case ACommand of
     tcPause:      FPaused := FTray.Paused;
     tcSettings:   ShowSettingsForm;
+    tcDemo:
+      begin
+        FSettings.Demo := FTray.Demo;
+        FDirector.Demo := FSettings.Demo;
+        SettingsChangedOutside;
+      end;
     tcAddFlake:   FSnow.AddFlake;
     tcClearDrift: FScene.Cover.Clear;
     tcExit:       Close;
@@ -200,14 +224,42 @@ begin
   GlobalPreferredFramesPerSecond := Fps;
 end;
 
-procedure TfrmMain.ApplySettings(const ASettings: TSettings; const AFadeSeconds: Single);
+procedure TfrmMain.ApplySettings(const ASettings: TSettings; const AFadeSeconds: Single;
+  const AInitial: Boolean);
+var
+  Old: TSettings;
 begin
+  Old := FSettings;
   FSettings := ASettings;
-  if FSettings.SnowEnabled then
-    FSnow.FadeTo(FSettings.SnowIntensity / 100, AFadeSeconds)
-  else
-    FSnow.FadeTo(0, AFadeSeconds);
+  FDirector.Mode := FSettings.Mode;
+  // Только то, что поменялось: движение ползунка не сбивает погоду демо
+  if AInitial or (FSettings.Demo <> Old.Demo) then
+    FDirector.Demo := FSettings.Demo;
+  if AInitial or (FSettings.Intensity <> Old.Intensity) then
+    FDirector.SetIntensity(FSettings.Intensity / 100, AFadeSeconds);
+  if AInitial or (FSettings.Weather <> Old.Weather) then
+    FDirector.SetPreset(FSettings.Weather, AFadeSeconds);
+  SyncTray;
   ApplyFrameRate;
+end;
+
+procedure TfrmMain.SettingsChangedOutside;
+begin
+  FSettings.Save;
+  {$IFDEF MSWINDOWS}
+  if FSettingsForm <> nil then
+    FSettingsForm.Refresh(FSettings);
+  {$ENDIF}
+end;
+
+procedure TfrmMain.SyncTray;
+begin
+  {$IFDEF MSWINDOWS}
+  if FTray = nil then
+    Exit;
+  FTray.WeatherIndex := Ord(FDirector.Preset);
+  FTray.Demo := FDirector.Demo;
+  {$ENDIF}
 end;
 
 procedure TfrmMain.DisplayTick(const ATime, ADeltaTime: Double);
@@ -252,6 +304,8 @@ begin
 
   UpdateGround(DeltaTime);
   FScene.SetViewport(ADest.Width, ADest.Height);
+  if not FPaused then
+    FDirector.Update(DeltaTime);
   FScene.Update(DeltaTime, FPaused);
   FScene.Draw(ACanvas);
 end;

@@ -11,7 +11,7 @@ uses
   Winapi.Windows, Winapi.Messages, Winapi.ShellAPI, System.Classes, System.SysUtils;
 
 type
-  TTrayCommand = (tcSettings, tcPause, tcAddFlake, tcClearDrift, tcExit);
+  TTrayCommand = (tcSettings, tcDemo, tcAddFlake, tcClearDrift, tcPause, tcExit);
 
   TSnowTray = class
   private const
@@ -23,6 +23,10 @@ type
     FTaskbarCreated: UINT;
     FPaused: Boolean;
     FOnCommand: TProc<TTrayCommand>;
+    FDemo: Boolean;
+    FWeatherNames: TArray<string>;
+    FWeatherIndex: Integer;
+    FOnWeather: TProc<Integer>;
     procedure WndProc(var AMsg: TMessage);
     procedure ShowMenu;
   public
@@ -30,6 +34,11 @@ type
     destructor Destroy; override;
     property Paused: Boolean read FPaused write FPaused;
     property OnCommand: TProc<TTrayCommand> read FOnCommand write FOnCommand;
+    property Demo: Boolean read FDemo write FDemo;
+    /// Подменю «Погода»: названия, отмеченная, выбор пользователя
+    property WeatherNames: TArray<string> read FWeatherNames write FWeatherNames;
+    property WeatherIndex: Integer read FWeatherIndex write FWeatherIndex;
+    property OnWeather: TProc<Integer> read FOnWeather write FOnWeather;
   end;
 
 {$ENDIF MSWINDOWS}
@@ -39,7 +48,8 @@ implementation
 {$IFDEF MSWINDOWS}
 
 const
-  MenuIds: array[TTrayCommand] of UINT = (5, 1, 2, 3, 4);
+  MenuIds: array[TTrayCommand] of UINT = (1, 2, 3, 4, 5, 6);
+  WeatherIdBase = 100;
 
 { TSnowTray }
 
@@ -76,7 +86,7 @@ procedure TSnowTray.ShowMenu;
 const
   Checked: array[Boolean] of UINT = (MF_UNCHECKED, MF_CHECKED);
 var
-  Menu: HMENU;
+  Menu, WeatherMenu, DemoMenu: HMENU;
   Pos: TPoint;
   Id: UINT;
 begin
@@ -85,9 +95,24 @@ begin
     AppendMenu(Menu, MF_STRING, MenuIds[tcSettings], 'Настройки…');
     SetMenuDefaultItem(Menu, MenuIds[tcSettings], 0);
     AppendMenu(Menu, MF_SEPARATOR, 0, nil);
+
+    // Погода — переключатель; подменю уничтожаются вместе с Menu
+    WeatherMenu := CreatePopupMenu;
+    for var I := 0 to High(FWeatherNames) do
+      AppendMenu(WeatherMenu, MF_STRING, WeatherIdBase + UINT(I), PChar(FWeatherNames[I]));
+    if Length(FWeatherNames) > 0 then
+      CheckMenuRadioItem(WeatherMenu, WeatherIdBase, WeatherIdBase + UINT(High(FWeatherNames)),
+        WeatherIdBase + UINT(FWeatherIndex), MF_BYCOMMAND);
+    AppendMenu(Menu, MF_POPUP, UINT_PTR(WeatherMenu), 'Погода');
+
+    DemoMenu := CreatePopupMenu;
+    AppendMenu(DemoMenu, MF_STRING or Checked[FDemo], MenuIds[tcDemo], 'Смена погоды по кругу');
+    AppendMenu(DemoMenu, MF_SEPARATOR, 0, nil);
+    AppendMenu(DemoMenu, MF_STRING, MenuIds[tcAddFlake], 'Добавить снежинку');
+    AppendMenu(DemoMenu, MF_STRING, MenuIds[tcClearDrift], 'Растопить сугроб');
+    AppendMenu(Menu, MF_POPUP, UINT_PTR(DemoMenu), 'Демо');
+
     AppendMenu(Menu, MF_STRING or Checked[FPaused], MenuIds[tcPause], 'Пауза');
-    AppendMenu(Menu, MF_STRING, MenuIds[tcAddFlake], 'Добавить снежинку');
-    AppendMenu(Menu, MF_STRING, MenuIds[tcClearDrift], 'Растопить сугроб');
     AppendMenu(Menu, MF_SEPARATOR, 0, nil);
     AppendMenu(Menu, MF_STRING, MenuIds[tcExit], 'Выход');
 
@@ -101,12 +126,22 @@ begin
     DestroyMenu(Menu);
   end;
 
+  if (Id >= WeatherIdBase) and (Id <= WeatherIdBase + UINT(High(FWeatherNames))) then
+  begin
+    FWeatherIndex := Id - WeatherIdBase;
+    if Assigned(FOnWeather) then
+      FOnWeather(FWeatherIndex);
+    Exit;
+  end;
+
   if Assigned(FOnCommand) then
     for var Cmd := Low(TTrayCommand) to High(TTrayCommand) do
       if MenuIds[Cmd] = Id then
       begin
-        if Cmd = tcPause then
-          FPaused := not FPaused;
+        case Cmd of
+          tcPause: FPaused := not FPaused;
+          tcDemo:  FDemo := not FDemo;
+        end;
         FOnCommand(Cmd);
         Break;
       end;

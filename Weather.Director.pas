@@ -1,0 +1,117 @@
+﻿unit Weather.Director;
+
+// Кто решает, какая сейчас погода. Оффлайн: выбор пользователя или демо
+// (погоды сменяют друг друга по кругу). Онлайн (этап 6): ApplyReport
+// с данными провайдера. Переходы плавные: слои затухают и набирают силу.
+
+interface
+
+uses
+  System.SysUtils, Weather.Presets, Weather.Scene, Snowfall.Engine;
+
+type
+  TWeatherDirector = class
+  public const
+    DemoPeriod = 20;       // с на одну погоду в демо
+    DemoFade = 4;          // с на переход в демо
+  private
+    FScene: TWeatherScene;
+    FSnow: TSnowfall;
+    FMode: TWeatherMode;
+    FPreset: TWeatherPreset;
+    FIntensity: Single;
+    FDemo: Boolean;
+    FDemoTimer: Single;
+    FOnChange: TProc;
+    procedure Apply(const AFadeSeconds: Single);
+    procedure SetDemo(const AValue: Boolean);
+    procedure Changed;
+  public
+    constructor Create(const AScene: TWeatherScene; const ASnow: TSnowfall);
+    procedure SetPreset(const APreset: TWeatherPreset; const AFadeSeconds: Single = 3);
+    /// Общий множитель силы погоды из настроек, 0..1
+    procedure SetIntensity(const AValue: Single; const AFadeSeconds: Single = 1);
+    /// Онлайн: погода и ветер по отчёту провайдера (этап 6)
+    procedure ApplyReport(const AReport: TWeatherReport);
+    /// Раз в кадр, кроме паузы: ведёт демо
+    procedure Update(const ADeltaTime: Single);
+    property Mode: TWeatherMode read FMode write FMode;
+    property Preset: TWeatherPreset read FPreset;
+    property Demo: Boolean read FDemo write SetDemo;
+    /// Погода сменилась сама (демо, онлайн): обновить трей и настройки
+    property OnChange: TProc read FOnChange write FOnChange;
+  end;
+
+implementation
+
+uses
+  System.Math;
+
+constructor TWeatherDirector.Create(const AScene: TWeatherScene; const ASnow: TSnowfall);
+begin
+  inherited Create;
+  FScene := AScene;
+  FSnow := ASnow;
+  FIntensity := 1;
+  FPreset := wpSnow;
+end;
+
+procedure TWeatherDirector.Apply(const AFadeSeconds: Single);
+var
+  Params: TPresetParams;
+begin
+  Params := PresetParams[FPreset];
+  FSnow.FadeTo(Params.Snow * FIntensity, AFadeSeconds);
+  FScene.WindScale := Params.Wind;
+end;
+
+procedure TWeatherDirector.Changed;
+begin
+  if Assigned(FOnChange) then
+    FOnChange();
+end;
+
+procedure TWeatherDirector.SetPreset(const APreset: TWeatherPreset; const AFadeSeconds: Single);
+begin
+  FPreset := APreset;
+  Apply(AFadeSeconds);
+end;
+
+procedure TWeatherDirector.SetIntensity(const AValue, AFadeSeconds: Single);
+begin
+  FIntensity := EnsureRange(AValue, 0, 1);
+  Apply(AFadeSeconds);
+end;
+
+procedure TWeatherDirector.SetDemo(const AValue: Boolean);
+begin
+  FDemo := AValue;
+  FDemoTimer := 0;
+end;
+
+procedure TWeatherDirector.ApplyReport(const AReport: TWeatherReport);
+begin
+  if FMode <> wmOnline then
+    Exit;
+  FPreset := PresetFromReport(AReport);
+  FSnow.FadeTo(PresetParams[FPreset].Snow * FIntensity, DemoFade);
+  FScene.WindScale := WindScaleFromReport(AReport);
+  Changed;
+end;
+
+procedure TWeatherDirector.Update(const ADeltaTime: Single);
+begin
+  if not FDemo or (FMode <> wmOffline) then
+    Exit;
+  FDemoTimer := FDemoTimer + ADeltaTime;
+  if FDemoTimer < DemoPeriod then
+    Exit;
+  FDemoTimer := 0;
+  if FPreset = High(TWeatherPreset) then
+    SetPreset(Low(TWeatherPreset), DemoFade)
+  else
+    SetPreset(Succ(FPreset), DemoFade);
+  Changed;
+end;
+
+end.

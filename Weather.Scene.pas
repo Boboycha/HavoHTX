@@ -50,6 +50,8 @@ type
     FGround: TRectF;
     FCover: TGroundCover;
     FWind, FWindTarget, FWindTimer: Single;
+    FWindScale: Single;
+    procedure SetWindScale(const AValue: Single);
     procedure UpdateWind(const ADeltaTime: Single);
   public
     constructor Create;
@@ -70,6 +72,8 @@ type
     property Cover: TGroundCover read FCover;
     /// Общий ветер, px/s: плюс — вправо
     property Wind: Single read FWind;
+    /// Сила порывов: 1 — обычный ветер, 0 — штиль, 2–3 — метель
+    property WindScale: Single read FWindScale write SetWindScale;
   end;
 
 implementation
@@ -128,6 +132,7 @@ begin
   inherited Create;
   FLayers := TObjectList<TWeatherLayer>.Create(True);
   FCover := TGroundCover.Create;
+  FWindScale := 1;
 end;
 
 destructor TWeatherScene.Destroy;
@@ -167,13 +172,21 @@ begin
     Layer.DoGround(FGround);
 end;
 
+procedure TWeatherScene.SetWindScale(const AValue: Single);
+begin
+  if SameValue(AValue, FWindScale) then
+    Exit;
+  FWindScale := Max(0, AValue);
+  FWindTimer := 0; // новый порыв сразу, ветер тянется к нему плавно
+end;
+
 procedure TWeatherScene.UpdateWind(const ADeltaTime: Single);
 begin
   // Порывы: новая цель раз в 3–9 с, ветер тянется к ней плавно
   FWindTimer := FWindTimer - ADeltaTime;
   if FWindTimer <= 0 then
   begin
-    FWindTarget := (Random * 2 - 1) * MaxWind;
+    FWindTarget := (Random * 2 - 1) * MaxWind * FWindScale;
     FWindTimer := 3 + Random * 6;
   end;
   FWind := FWind + (FWindTarget - FWind) * Min(1, ADeltaTime * 0.7);

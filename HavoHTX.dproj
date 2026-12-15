@@ -278,7 +278,9 @@
         <DelphiCompile Include="$(MainSource)">
             <MainSource>MainSource</MainSource>
         </DelphiCompile>
+        <DCCReference Include="Weather.Presets.pas"/>
         <DCCReference Include="Weather.Scene.pas"/>
+        <DCCReference Include="Weather.Director.pas"/>
         <DCCReference Include="Snowfall.Engine.pas"/>
         <DCCReference Include="Weather.Ground.pas"/>
         <DCCReference Include="Snowfall.Taskbar.pas"/>

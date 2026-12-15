@@ -7,7 +7,7 @@ interface
 
 uses
   System.SysUtils, System.Classes, System.UITypes, FMX.Types, FMX.Forms, FMX.Controls,
-  FMX.StdCtrls, FMX.ListBox, Havo.Settings;
+  FMX.StdCtrls, FMX.ListBox, Havo.Settings, Weather.Presets;
 
 type
   TSettingsForm = class(TForm)
@@ -16,7 +16,8 @@ type
     FOnChange: TProc<TSettings>;
     FLoading: Boolean;
     FOffline, FOnline: TRadioButton;
-    FSnow: TCheckBox;
+    FWeather: TComboBox;
+    FDemo: TCheckBox;
     FIntensity: TTrackBar;
     FIntensityText: TLabel;
     FFps: TComboBox;
@@ -36,10 +37,15 @@ type
   public
     constructor CreateWith(AOwner: TComponent; const ASettings: TSettings;
       const AOnChange: TProc<TSettings>);
+    /// Погода сменилась не из окна (трей, демо): показать
+    procedure Refresh(const ASettings: TSettings);
     property Settings: TSettings read FSettings;
   end;
 
 implementation
+
+uses
+  Weather.Director;
 
 const
   Pad = 16;
@@ -124,8 +130,16 @@ begin
   FOnline := AddRadio('Онлайн — по реальной погоде (скоро)');
   FOnline.Enabled := False;
 
-  AddLabel('Эффекты', True);
-  FSnow := AddCheck('Снег');
+  AddLabel('Погода', True);
+  FWeather := TComboBox.Create(Self);
+  FWeather.Parent := Self;
+  FWeather.SetBounds(Pad, FTop, 200, RowH);
+  for var Preset := Low(TWeatherPreset) to High(TWeatherPreset) do
+    FWeather.Items.Add(PresetNames[Preset]);
+  FWeather.OnChange := ControlChanged;
+  FTop := FTop + RowH + 4;
+  FDemo := AddCheck(Format('Демо: погода меняется каждые %d с', [Round(TWeatherDirector.DemoPeriod)]));
+  AddLabel('Сила погоды');
   FIntensity := AddTrack(100);
   FIntensityText := TLabel.Create(Self);
   FIntensityText.Parent := Self;
@@ -173,9 +187,10 @@ begin
   try
     FOffline.IsChecked := FSettings.Mode = wmOffline;
     FOnline.IsChecked := FSettings.Mode = wmOnline;
-    FSnow.IsChecked := FSettings.SnowEnabled;
-    FIntensity.Value := FSettings.SnowIntensity;
-    FIntensityText.Text := Format('%d%%', [FSettings.SnowIntensity]);
+    FWeather.ItemIndex := Ord(FSettings.Weather);
+    FDemo.IsChecked := FSettings.Demo;
+    FIntensity.Value := FSettings.Intensity;
+    FIntensityText.Text := Format('%d%%', [FSettings.Intensity]);
     FFps.ItemIndex := 0;
     for var I := 0 to High(FpsChoices) do
       if FpsChoices[I] = FSettings.MaxFps then
@@ -196,9 +211,11 @@ begin
     FSettings.Mode := wmOnline
   else
     FSettings.Mode := wmOffline;
-  FSettings.SnowEnabled := FSnow.IsChecked;
-  FSettings.SnowIntensity := Round(FIntensity.Value);
-  FIntensityText.Text := Format('%d%%', [FSettings.SnowIntensity]);
+  if FWeather.ItemIndex >= 0 then
+    FSettings.Weather := TWeatherPreset(FWeather.ItemIndex);
+  FSettings.Demo := FDemo.IsChecked;
+  FSettings.Intensity := Round(FIntensity.Value);
+  FIntensityText.Text := Format('%d%%', [FSettings.Intensity]);
   if FFps.ItemIndex >= 0 then
     FSettings.MaxFps := FpsChoices[FFps.ItemIndex];
   FSettings.MouseClear := FMouse.IsChecked;
@@ -206,6 +223,12 @@ begin
   FSettings.Sound := FSound.IsChecked;
   if Assigned(FOnChange) then
     FOnChange(FSettings);
+end;
+
+procedure TSettingsForm.Refresh(const ASettings: TSettings);
+begin
+  FSettings := ASettings;
+  ShowSettings;
 end;
 
 procedure TSettingsForm.CloseClick(Sender: TObject);

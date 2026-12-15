@@ -155,13 +155,19 @@ begin
   FirstTime := (FWidth <= 0) and (AWidth > 0);
   FWidth := AWidth;
   FHeight := AHeight;
-  if FirstTime then
-    // Стартовая раскладка: по всей высоте, а не одной линией сверху
-    for var Flake in FFlakes do
-    begin
-      Flake.X := Random * FWidth;
-      Flake.Y := Random * (FHeight + 2 * Flake.Margin) - Flake.Margin;
-    end;
+  if not FirstTime then
+    Exit;
+  // Стартовая раскладка: по всей высоте, а не одной линией сверху;
+  // живых — сколько велит интенсивность, остальные сразу в пул
+  FAliveCount := 0;
+  for var Flake in FFlakes do
+  begin
+    Flake.X := Random * FWidth;
+    Flake.Y := Random * (FHeight + 2 * Flake.Margin) - Flake.Margin;
+    Flake.Alive := FAliveCount < WantedCount;
+    if Flake.Alive then
+      Inc(FAliveCount);
+  end;
 end;
 
 procedure TSnowfall.Respawn(const AFlake: TSnowflake);

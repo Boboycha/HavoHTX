@@ -5,13 +5,15 @@
 
 interface
 
-type
-  TWeatherMode = (wmOffline, wmOnline);
+uses
+  Weather.Presets;
 
+type
   TSettings = record
     Mode: TWeatherMode;
-    SnowEnabled: Boolean;
-    SnowIntensity: Integer;  // %, 0..100
+    Weather: TWeatherPreset; // оффлайн: выбранная погода
+    Intensity: Integer;      // %, 0..100: общий множитель силы погоды
+    Demo: Boolean;           // оффлайн: погоды сменяются по кругу
     MaxFps: Integer;         // 15, 20 или 30
     MouseClear: Boolean;     // этап 3
     MouseRadius: Integer;    // px, этап 3
@@ -37,8 +39,9 @@ const
 class function TSettings.Default: TSettings;
 begin
   Result.Mode := wmOffline;
-  Result.SnowEnabled := True;
-  Result.SnowIntensity := 100;
+  Result.Weather := wpSnow;
+  Result.Intensity := 100;
+  Result.Demo := False;
   Result.MaxFps := 30;
   Result.MouseClear := False;
   Result.MouseRadius := 120;
@@ -62,8 +65,10 @@ begin
   try
     Mode := TWeatherMode(EnsureRange(Ini.ReadInteger(SectionWeather, 'Mode', Ord(Mode)),
       Ord(Low(TWeatherMode)), Ord(High(TWeatherMode))));
-    SnowEnabled := Ini.ReadBool(SectionWeather, 'Snow', SnowEnabled);
-    SnowIntensity := EnsureRange(Ini.ReadInteger(SectionWeather, 'SnowIntensity', SnowIntensity), 0, 100);
+    Weather := TWeatherPreset(EnsureRange(Ini.ReadInteger(SectionWeather, 'Preset', Ord(Weather)),
+      Ord(Low(TWeatherPreset)), Ord(High(TWeatherPreset))));
+    Intensity := EnsureRange(Ini.ReadInteger(SectionWeather, 'Intensity', Intensity), 0, 100);
+    Demo := Ini.ReadBool(SectionWeather, 'Demo', Demo);
     MaxFps := EnsureRange(Ini.ReadInteger(SectionApp, 'MaxFps', MaxFps), FpsChoices[0], FpsChoices[High(FpsChoices)]);
     MouseClear := Ini.ReadBool(SectionApp, 'MouseClear', MouseClear);
     MouseRadius := EnsureRange(Ini.ReadInteger(SectionApp, 'MouseRadius', MouseRadius), 40, 400);
@@ -81,8 +86,9 @@ begin
   Ini := TMemIniFile.Create(FileName, TEncoding.UTF8);
   try
     Ini.WriteInteger(SectionWeather, 'Mode', Ord(Mode));
-    Ini.WriteBool(SectionWeather, 'Snow', SnowEnabled);
-    Ini.WriteInteger(SectionWeather, 'SnowIntensity', SnowIntensity);
+    Ini.WriteInteger(SectionWeather, 'Preset', Ord(Weather));
+    Ini.WriteInteger(SectionWeather, 'Intensity', Intensity);
+    Ini.WriteBool(SectionWeather, 'Demo', Demo);
     Ini.WriteInteger(SectionApp, 'MaxFps', MaxFps);
     Ini.WriteBool(SectionApp, 'MouseClear', MouseClear);
     Ini.WriteInteger(SectionApp, 'MouseRadius', MouseRadius);
