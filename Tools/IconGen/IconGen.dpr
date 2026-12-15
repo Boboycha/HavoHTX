@@ -14,6 +14,8 @@
 uses
   System.SysUtils, System.Classes, System.Types, System.UITypes, System.Math,
   System.IOUtils, System.Skia,
+  Weather.Scene in '..\..\Weather.Scene.pas',
+  Snowfall.Drift in '..\..\Snowfall.Drift.pas',
   Snowfall.Engine in '..\..\Snowfall.Engine.pas';
 
 const

@@ -4,6 +4,7 @@ uses
   System.StartUpCopy,
   FMX.Forms,
   FMX.Skia,
+  Weather.Scene in 'Weather.Scene.pas',
   Snowfall.Engine in 'Snowfall.Engine.pas',
   Snowfall.Drift in 'Snowfall.Drift.pas',
   Snowfall.Taskbar in 'Snowfall.Taskbar.pas',

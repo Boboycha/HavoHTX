@@ -59,6 +59,8 @@ type
     /// Снежинка размера ASize легла в точке X.
     procedure Deposit(const AX, ASize: Single);
     procedure Clear;
+    /// Снега не видно и капли не летят: слою можно не считать
+    function IsEmpty: Boolean;
     procedure Update(const ADeltaTime: Single);
     procedure Draw(const ACanvas: ISkCanvas);
     property Ground: TRectF read FGround;
@@ -106,6 +108,15 @@ begin
       FDrops[I].Alive := False;
   end;
   FGround := AGround;
+end;
+
+function TSnowDrift.IsEmpty: Boolean;
+begin
+  Result := FMaxHeight < 0.3;
+  if Result then
+    for var I := 0 to MaxDrops - 1 do
+      if FDrops[I].Alive then
+        Exit(False);
 end;
 
 procedure TSnowDrift.Clear;

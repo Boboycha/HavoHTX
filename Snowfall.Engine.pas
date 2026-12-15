@@ -10,7 +10,7 @@ interface
 
 uses
   System.Types, System.UITypes, System.Generics.Collections, System.Skia,
-  Snowfall.Drift;
+  Weather.Scene, Snowfall.Drift;
 
 type
   TSnowflake = class
@@ -27,43 +27,50 @@ type
     Color: TAlphaColor;    // цвет свечения
     GlowFilter: ISkColorFilter;
     Variant: Integer;      // индекс спрайта
+    Alive: Boolean;        // false — ждёт в пуле, пока интенсивность не вырастет
     function Margin: Single; inline;
   end;
 
-  TSnowfall = class
+  /// Слой снега. Интенсивность — доля живых снежинок пула: при спаде лишние
+  /// долетают до земли и уходят в пул, при росте возвращаются сверху.
+  TSnowfall = class(TWeatherLayer)
   public const
     MinSize = 12;
     MaxSize = 48;
     SpriteSize = 96;       // разрешение спрайта, px
     GlowScale = 1.8;       // во сколько раз спрайт свечения больше снежинки
-    MaxWind = 120;         // px/s
   private
     FFlakes: TObjectList<TSnowflake>;
+    FAliveCount: Integer;
     FCores: TArray<ISkImage>;
     FGlows: TArray<ISkImage>;
     FPaint: ISkPaint;
     FSampling: TSkSamplingOptions;
     FWidth, FHeight: Single;
-    FWind, FWindTarget, FWindTimer: Single;
     FDrift: TSnowDrift;
     procedure BuildSprites(const ACount: Integer);
     class function RandomGlowColor: TAlphaColor; static;
     procedure Respawn(const AFlake: TSnowflake);
-    procedure UpdateWind(const ADeltaTime: Single);
+    function WantedCount: Integer; inline;
+    procedure Retire(const AFlake: TSnowflake);
+    procedure ReviveOne;
+    procedure Update(const ADeltaTime: Single; const AFalling, ASpinning: Boolean);
+  protected
+    procedure DoViewport(const AWidth, AHeight: Single); override;
+    procedure DoGround(const AGround: TRectF); override;
+    procedure DoUpdate(const ADeltaTime: Single; const APaused: Boolean); override;
+    procedure DoDraw(const ACanvas: ISkCanvas); override;
   public
     /// Контур снежинки с центром в (0,0). Форма зависит от Random:
     /// задайте RandSeed, чтобы получить одну и ту же снежинку (см. Tools\IconGen).
     class function MakeFlakePath(const ARadius: Single): ISkPath; static;
     constructor Create(const AFlakeCount, AVariantCount: Integer);
     destructor Destroy; override;
-    /// Добавить снежинку: появляется над верхним краем.
+    /// Добавить снежинку в пул: появляется над верхним краем.
     procedure AddFlake;
-    /// Размер области рисования. Первый вызов с ненулевым размером
-    /// раскидывает снежинки по всей высоте экрана.
-    procedure SetViewport(const AWidth, AHeight: Single);
-    procedure Update(const ADeltaTime: Single; const AFalling, ASpinning: Boolean);
-    procedure Draw(const ACanvas: ISkCanvas);
-    /// Сугроб: задайте Drift.SetGround, чтобы снег копился на «земле».
+    /// Снег кончился, но в воздухе ещё есть снежинки или тает сугроб
+    function Active: Boolean; override;
+    /// Сугроб на «земле» сцены
     property Drift: TSnowDrift read FDrift;
   end;
 
@@ -109,9 +116,50 @@ begin
   Flake := TSnowflake.Create;
   FFlakes.Add(Flake);
   Respawn(Flake);
+  Flake.Alive := True;
+  Inc(FAliveCount);
 end;
 
-procedure TSnowfall.SetViewport(const AWidth, AHeight: Single);
+function TSnowfall.Active: Boolean;
+begin
+  Result := inherited or (FAliveCount > 0) or not FDrift.IsEmpty;
+end;
+
+function TSnowfall.WantedCount: Integer;
+begin
+  Result := Round(Intensity * FFlakes.Count);
+end;
+
+procedure TSnowfall.Retire(const AFlake: TSnowflake);
+begin
+  AFlake.Alive := False;
+  Dec(FAliveCount);
+end;
+
+procedure TSnowfall.ReviveOne;
+begin
+  for var Flake in FFlakes do
+    if not Flake.Alive then
+    begin
+      Respawn(Flake);
+      Flake.Alive := True;
+      Inc(FAliveCount);
+      Exit;
+    end;
+end;
+
+procedure TSnowfall.DoGround(const AGround: TRectF);
+begin
+  FDrift.SetGround(AGround);
+end;
+
+procedure TSnowfall.DoUpdate(const ADeltaTime: Single; const APaused: Boolean);
+begin
+  // Задумано так: в обычном режиме снег падает, на паузе снежинки вращаются на месте
+  Update(ADeltaTime, not APaused, APaused);
+end;
+
+procedure TSnowfall.DoViewport(const AWidth, AHeight: Single);
 var
   FirstTime: Boolean;
 begin
@@ -155,32 +203,25 @@ begin
     Result := HSLtoRGB((160 + Random * 100) / 360, 0.6 + Random * 0.4, 0.6 + Random * 0.2); // холодная гамма
 end;
 
-procedure TSnowfall.UpdateWind(const ADeltaTime: Single);
-begin
-  FWindTimer := FWindTimer - ADeltaTime;
-  if FWindTimer <= 0 then
-  begin
-    FWindTarget := (Random * 2 - 1) * MaxWind;
-    FWindTimer := 3 + Random * 6;
-  end;
-  // Плавное приближение к целевому ветру вместо рывка
-  FWind := FWind + (FWindTarget - FWind) * Min(1, ADeltaTime * 0.7);
-end;
-
 procedure TSnowfall.Update(const ADeltaTime: Single; const AFalling, ASpinning: Boolean);
 var
-  KeepY, Surface: Single;
+  KeepY, Surface, Wind: Single;
 begin
   if FWidth <= 0 then
     Exit;
   if AFalling then
   begin
-    UpdateWind(ADeltaTime);
     FDrift.Update(ADeltaTime);
+    // По одной за кадр: снегопад густеет постепенно
+    if FAliveCount < WantedCount then
+      ReviveOne;
   end;
+  Wind := Scene.Wind;
 
   for var Flake in FFlakes do
   begin
+    if not Flake.Alive then
+      Continue;
     if ASpinning then
       Flake.Angle := FMod(Flake.Angle + Flake.Spin * ADeltaTime, 360);
 
@@ -188,7 +229,7 @@ begin
       Continue;
 
     Flake.SwayPhase := Flake.SwayPhase + Flake.SwayFreq * ADeltaTime;
-    Flake.X := Flake.X + (FWind * (0.4 + 0.6 * Flake.Depth) + Sin(Flake.SwayPhase) * Flake.SwayAmp) * ADeltaTime;
+    Flake.X := Flake.X + (Wind * (0.4 + 0.6 * Flake.Depth) + Sin(Flake.SwayPhase) * Flake.SwayAmp) * ADeltaTime;
     Flake.Y := Flake.Y + Flake.FallSpeed * ADeltaTime;
 
     Surface := FDrift.SurfaceAt(Flake.X);
@@ -196,9 +237,15 @@ begin
     begin                                  // легла на сугроб: добавляет снега, новая сверху
       FDrift.Deposit(Flake.X, Flake.Size);
       Respawn(Flake);
+      if FAliveCount > WantedCount then    // снег стихает: в пул
+        Retire(Flake);
     end
     else if Flake.Y - Flake.Margin > FHeight then
-      Respawn(Flake)                       // упала: новая сверху
+    begin                                  // упала: новая сверху или в пул
+      Respawn(Flake);
+      if FAliveCount > WantedCount then
+        Retire(Flake);
+    end
     else if Flake.X < -Flake.Margin then
     begin                                  // ушла влево: появляется справа на той же высоте
       KeepY := Flake.Y;
@@ -216,13 +263,15 @@ begin
   end;
 end;
 
-procedure TSnowfall.Draw(const ACanvas: ISkCanvas);
+procedure TSnowfall.DoDraw(const ACanvas: ISkCanvas);
 var
   G, H: Single;
 begin
   FDrift.Draw(ACanvas); // сугроб и капли позади падающих снежинок
   for var Flake in FFlakes do
   begin
+    if not Flake.Alive then
+      Continue;
     ACanvas.Save;
     try
       ACanvas.Translate(Flake.X, Flake.Y);

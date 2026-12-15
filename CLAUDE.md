@@ -57,8 +57,9 @@ MSYS_NO_PATHCONV=1 "/d/Progs/Embarcadero/Studio/37.0/bin/dcc64.exe" -B -Q \
 ## Устройство
 | Модуль | Роль |
 |---|---|
-| `frmMainUnit` | форма на весь экран, `WS_EX_TRANSPARENT`; кадр: `dt` → земля → `Update` → `Draw` |
-| `Snowfall.Engine` | `TSnowflake`, `TSnowfall`: пул, ветер, процедурные спрайты, приземление в сугроб |
+| `frmMainUnit` | форма на весь экран, `WS_EX_TRANSPARENT`; кадр: `dt` → земля → `Scene.Update` → `Scene.Draw` |
+| `Weather.Scene` | `TWeatherLayer` (интенсивность 0..1, плавное затухание, `PreferredFps`) и `TWeatherScene`: слои, общий ветер, «земля» |
+| `Snowfall.Engine` | слой снега `TSnowfall`: пул (интенсивность = доля живых снежинок), процедурные спрайты, приземление в сугроб |
 | `Snowfall.Drift` | сугроб (карта высот над «землёй»), таяние, капли |
 | `Snowfall.Taskbar` | положение панели задач (`SHAppBarMessage`) в логических px |
 | `Snowfall.Tray` | значок в трее и меню: Пауза, Добавить снежинку, Растопить сугроб, Выход |

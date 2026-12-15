@@ -5,7 +5,7 @@ interface
 uses
   System.SysUtils, System.Types, System.UITypes, System.Classes, System.Diagnostics,
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Skia, System.Skia,
-  FMX.DisplayLink, Snowfall.Engine
+  FMX.DisplayLink, Weather.Scene, Snowfall.Engine
   {$IFDEF MSWINDOWS}, Snowfall.Tray, Snowfall.Power{$ENDIF};
 
 type
@@ -24,23 +24,25 @@ type
     FpsAway = 2;            // окно скрыто, тикаем только ради проверки «можно ли вернуться»
     PowerInterval = 1.0;    // с: как часто спрашивать о полноэкранных приложениях
   private
-    FSnow: TSnowfall;
+    FScene: TWeatherScene;
+    FSnow: TSnowfall;      // принадлежит сцене
     FSnowBox: TSkAnimatedPaintBox;
     FClock: TStopwatch;
     FLastTime: Double;
     FGroundTimer: Double;
     FPaused: Boolean;
     FDisplayLink: IFMXDisplayLinkService;
+    FPowerTimer: Double;
     {$IFDEF MSWINDOWS}
     FTray: TSnowTray;
     FPower: TPowerWatcher;
-    FPowerTimer: Double;
     FAway: Boolean;
     procedure MakeClickThrough;
     procedure TrayCommand(ACommand: TTrayCommand);
     procedure PowerChanged(Sender: TObject);
     {$ENDIF}
     procedure DisplayTick(const ATime, ADeltaTime: Double);
+    procedure ApplyFrameRate;
     procedure UpdateGround(const ADeltaTime: Double);
     procedure SnowBoxAnimationDraw(ASender: TObject; const ACanvas: ISkCanvas;
       const ADest: TRectF; const AProgress: Double; const AOpacity: Single);
@@ -63,11 +65,10 @@ uses
 
 procedure TfrmMain.FormCreate(Sender: TObject);
 begin
-  // Частоту кадров системы анимации FMX можно менять на лету
-  GlobalPreferredFramesPerSecond := FpsActive;
   FullScreen := True;
   Randomize;
-  FSnow := TSnowfall.Create(FlakeCount, VariantCount);
+  FScene := TWeatherScene.Create;
+  FSnow := FScene.Add(TSnowfall.Create(FlakeCount, VariantCount));
 
   // Один холст Skia на весь экран. Кадры приходят от системы анимации FMX
   // (без TTimer и OnIdle), скорость считается по реальному времени.
@@ -85,6 +86,7 @@ begin
   FPower.OnChange := PowerChanged;
   PowerChanged(nil);
   {$ENDIF}
+  ApplyFrameRate;
 
   // Отдельный такт от того же источника кадров: идёт и когда окно скрыто
   // и холст не рисуется — так можно заметить, что пора вернуться
@@ -103,7 +105,7 @@ begin
   FPower.Free;
   FTray.Free;
   {$ENDIF}
-  FSnow.Free;
+  FScene.Free;
 end;
 
 procedure TfrmMain.CreateHandle;
@@ -156,24 +158,35 @@ begin
       else
         ShowWindow(Wnd, SW_SHOWNOACTIVATE);
   end;
-  if Away then
-    GlobalPreferredFramesPerSecond := FpsAway
-  else if FPower.OnBattery then
-    GlobalPreferredFramesPerSecond := FpsBattery
-  else
-    GlobalPreferredFramesPerSecond := FpsActive;
+  ApplyFrameRate;
 end;
 {$ENDIF}
 
+procedure TfrmMain.ApplyFrameRate;
+var
+  Fps: Integer;
+begin
+  // Столько, сколько просят активные слои, но не больше потолка
+  Fps := EnsureRange(FScene.PreferredFps, FpsAway, FpsActive);
+  {$IFDEF MSWINDOWS}
+  if FAway then
+    Fps := FpsAway
+  else if FPower.OnBattery then
+    Fps := Min(Fps, FpsBattery);
+  {$ENDIF}
+  GlobalPreferredFramesPerSecond := Fps;
+end;
+
 procedure TfrmMain.DisplayTick(const ATime, ADeltaTime: Double);
 begin
-  {$IFDEF MSWINDOWS}
   FPowerTimer := FPowerTimer + ADeltaTime;
   if FPowerTimer < PowerInterval then
     Exit;
   FPowerTimer := 0;
+  {$IFDEF MSWINDOWS}
   FPower.CheckBusy;
   {$ENDIF}
+  ApplyFrameRate; // слои могли затухнуть или проснуться
 end;
 
 procedure TfrmMain.UpdateGround(const ADeltaTime: Double);
@@ -189,9 +202,9 @@ begin
   {$IFDEF MSWINDOWS}
   // Панель задач могут передвинуть, скрыть или поменять масштаб экрана
   if (Handle <> nil) and GetTaskbarGround(Handle.Scale, Ground) then
-    FSnow.Drift.SetGround(Ground)
+    FScene.SetGround(Ground)
   else
-    FSnow.Drift.SetGround(TRectF.Empty);
+    FScene.SetGround(TRectF.Empty);
   {$ENDIF}
 end;
 
@@ -205,10 +218,9 @@ begin
   FLastTime := CurTime;
 
   UpdateGround(DeltaTime);
-  // Задумано так: в обычном режиме снег падает, на паузе снежинки вращаются на месте
-  FSnow.SetViewport(ADest.Width, ADest.Height);
-  FSnow.Update(DeltaTime, not FPaused, FPaused);
-  FSnow.Draw(ACanvas);
+  FScene.SetViewport(ADest.Width, ADest.Height);
+  FScene.Update(DeltaTime, FPaused);
+  FScene.Draw(ACanvas);
 end;
 
 end.
