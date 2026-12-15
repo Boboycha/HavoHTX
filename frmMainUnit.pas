@@ -5,8 +5,8 @@ interface
 uses
   System.SysUtils, System.Types, System.UITypes, System.Classes, System.Diagnostics,
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Skia, System.Skia,
-  Snowfall.Engine
-  {$IFDEF MSWINDOWS}, Snowfall.Tray{$ENDIF};
+  FMX.DisplayLink, Snowfall.Engine
+  {$IFDEF MSWINDOWS}, Snowfall.Tray, Snowfall.Power{$ENDIF};
 
 type
   TfrmMain = class(TForm)
@@ -17,6 +17,12 @@ type
     VariantCount = 24;
     MaxDeltaTime = 0.1;     // с: после «заморозки» окна не прыгаем далеко
     GroundInterval = 1.0;   // с: как часто перечитывать положение панели задач
+    // Кадров в секунду. Каждый кадр — пересылка прозрачного окна на весь экран,
+    // это главная нагрузка; снегу 30 кадров хватает с запасом
+    FpsActive = 30;
+    FpsBattery = 20;
+    FpsAway = 2;            // окно скрыто, тикаем только ради проверки «можно ли вернуться»
+    PowerInterval = 1.0;    // с: как часто спрашивать о полноэкранных приложениях
   private
     FSnow: TSnowfall;
     FSnowBox: TSkAnimatedPaintBox;
@@ -24,11 +30,17 @@ type
     FLastTime: Double;
     FGroundTimer: Double;
     FPaused: Boolean;
+    FDisplayLink: IFMXDisplayLinkService;
     {$IFDEF MSWINDOWS}
     FTray: TSnowTray;
+    FPower: TPowerWatcher;
+    FPowerTimer: Double;
+    FAway: Boolean;
     procedure MakeClickThrough;
     procedure TrayCommand(ACommand: TTrayCommand);
+    procedure PowerChanged(Sender: TObject);
     {$ENDIF}
+    procedure DisplayTick(const ATime, ADeltaTime: Double);
     procedure UpdateGround(const ADeltaTime: Double);
     procedure SnowBoxAnimationDraw(ASender: TObject; const ACanvas: ISkCanvas;
       const ADest: TRectF; const AProgress: Double; const AOpacity: Single);
@@ -47,10 +59,12 @@ uses
   {$IFDEF MSWINDOWS}
   Winapi.Windows, FMX.Platform.Win, Snowfall.Taskbar,
   {$ENDIF}
-  System.Math;
+  FMX.Platform, System.Math;
 
 procedure TfrmMain.FormCreate(Sender: TObject);
 begin
+  // Частоту кадров системы анимации FMX можно менять на лету
+  GlobalPreferredFramesPerSecond := FpsActive;
   FullScreen := True;
   Randomize;
   FSnow := TSnowfall.Create(FlakeCount, VariantCount);
@@ -67,7 +81,15 @@ begin
   {$IFDEF MSWINDOWS}
   FTray := TSnowTray.Create('HavoHTX');
   FTray.OnCommand := TrayCommand;
+  FPower := TPowerWatcher.Create;
+  FPower.OnChange := PowerChanged;
+  PowerChanged(nil);
   {$ENDIF}
+
+  // Отдельный такт от того же источника кадров: идёт и когда окно скрыто
+  // и холст не рисуется — так можно заметить, что пора вернуться
+  if TPlatformServices.Current.SupportsPlatformService(IFMXDisplayLinkService, FDisplayLink) then
+    FDisplayLink.Subscribe(DisplayTick);
 
   FGroundTimer := GroundInterval; // прочитать панель задач в первом же кадре
   FClock := TStopwatch.StartNew;
@@ -75,7 +97,10 @@ end;
 
 procedure TfrmMain.FormDestroy(Sender: TObject);
 begin
+  if FDisplayLink <> nil then
+    FDisplayLink.Unsubscribe(DisplayTick);
   {$IFDEF MSWINDOWS}
+  FPower.Free;
   FTray.Free;
   {$ENDIF}
   FSnow.Free;
@@ -111,7 +136,45 @@ begin
     tcExit:       Close;
   end;
 end;
+
+procedure TfrmMain.PowerChanged(Sender: TObject);
+var
+  Away: Boolean;
+  Wnd: HWND;
+begin
+  Away := FPower.Away;
+  if Away <> FAway then
+  begin
+    FAway := Away;
+    // Скрыть, а не просто остановить: окно поверх всего не должно лежать
+    // на игре или презентации. Показ без активации — фокус не отнимаем
+    FSnowBox.Animation.Enabled := not Away;
+    Wnd := FormToHWND(Self);
+    if Wnd <> 0 then
+      if Away then
+        ShowWindow(Wnd, SW_HIDE)
+      else
+        ShowWindow(Wnd, SW_SHOWNOACTIVATE);
+  end;
+  if Away then
+    GlobalPreferredFramesPerSecond := FpsAway
+  else if FPower.OnBattery then
+    GlobalPreferredFramesPerSecond := FpsBattery
+  else
+    GlobalPreferredFramesPerSecond := FpsActive;
+end;
 {$ENDIF}
+
+procedure TfrmMain.DisplayTick(const ATime, ADeltaTime: Double);
+begin
+  {$IFDEF MSWINDOWS}
+  FPowerTimer := FPowerTimer + ADeltaTime;
+  if FPowerTimer < PowerInterval then
+    Exit;
+  FPowerTimer := 0;
+  FPower.CheckBusy;
+  {$ENDIF}
+end;
 
 procedure TfrmMain.UpdateGround(const ADeltaTime: Double);
 {$IFDEF MSWINDOWS}

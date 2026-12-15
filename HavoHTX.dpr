@@ -8,6 +8,7 @@ uses
   Snowfall.Drift in 'Snowfall.Drift.pas',
   Snowfall.Taskbar in 'Snowfall.Taskbar.pas',
   Snowfall.Tray in 'Snowfall.Tray.pas',
+  Snowfall.Power in 'Snowfall.Power.pas',
   frmMainUnit in 'frmMainUnit.pas' {frmMain};
 
 {$R *.res}

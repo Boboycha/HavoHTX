@@ -282,6 +282,7 @@
         <DCCReference Include="Snowfall.Drift.pas"/>
         <DCCReference Include="Snowfall.Taskbar.pas"/>
         <DCCReference Include="Snowfall.Tray.pas"/>
+        <DCCReference Include="Snowfall.Power.pas"/>
         <DCCReference Include="frmMainUnit.pas">
             <Form>frmMain</Form>
             <FormType>fmx</FormType>
