@@ -65,7 +65,7 @@ begin
   FSnowBox.OnAnimationDraw := SnowBoxAnimationDraw;
 
   {$IFDEF MSWINDOWS}
-  FTray := TSnowTray.Create('FmxSnowfall');
+  FTray := TSnowTray.Create('HavoHTX');
   FTray.OnCommand := TrayCommand;
   {$ENDIF}
 

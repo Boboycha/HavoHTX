@@ -1,4 +1,4 @@
-# HavoHTX (бывш. FmxSnowfall, TEffectsTest)
+# HavoHTX (бывш. FmxSnowfall до v1.0, TEffectsTest)
 
 Погодные эффекты поверх рабочего стола Windows: прозрачное окно на весь экран,
 пропускающее клики, рисует снег (а дальше жару, ИКВ, дождь…) через Skia.
@@ -7,18 +7,18 @@
 ## Окружение
 - RAD Studio 37.0: `D:\Progs\Embarcadero\Studio\37.0` (исходники RTL/FMX/Skia в `source\`).
 - Delphi FMX + Skia (`GlobalUseSkia := True` в .dpr). Основная цель — Win64.
-- Git: ветка `main`, приватный репозиторий на GitHub (аккаунт `TimHait`), `gh` авторизован.
+- Git: ветка `main`, приватный репозиторий `TimHait/HavoHTX` (история FmxSnowfall — до метки `v1.0`), `gh` авторизован.
 
 ## Сборка
 Полная (перегенерирует .res с иконкой), через `cmd`:
 ```bat
 call "D:\Progs\Embarcadero\Studio\37.0\bin\rsvars.bat"
-msbuild FmxSnowfall.dproj /t:Build /p:Config=Release /p:Platform=Win64 /v:minimal /nologo
+msbuild HavoHTX.dproj /t:Build /p:Config=Release /p:Platform=Win64 /v:minimal /nologo
 ```
 Быстрая проверка компиляции из Git Bash (вывод в scratchpad):
 ```sh
 MSYS_NO_PATHCONV=1 "/d/Progs/Embarcadero/Studio/37.0/bin/dcc64.exe" -B -Q \
-  "-NSSystem;Xml;Data;Datasnap;Web;Soap;Winapi;System.Win;FMX" "-E<win-path>" "-NU<win-path>" FmxSnowfall.dpr
+  "-NSSystem;Xml;Data;Datasnap;Web;Soap;Winapi;System.Win;FMX" "-E<win-path>" "-NU<win-path>" HavoHTX.dpr
 ```
 Без `MSYS_NO_PATHCONV=1` Git Bash портит пути `-E`/`-NU`.
 

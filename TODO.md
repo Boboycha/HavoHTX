@@ -3,12 +3,12 @@
 Порядок сверху вниз. После каждого пункта — замер нагрузки на процессор «было/стало».
 
 ## 0. Переезд в HavoHTX
-- [ ] Метка `v1.0` в FmxSnowfall (законченная снежная демка).
-- [ ] Папка `D:\Documents\Embarcadero\Studio\Projects\HavoHTX` с полной историей git,
+- [x] Метка `v1.0` в FmxSnowfall (законченная снежная демка).
+- [x] Папка `D:\Documents\Embarcadero\Studio\Projects\HavoHTX` с полной историей git,
       новый приватный репозиторий `HavoHTX` на GitHub.
-- [ ] Переименовать проект: `HavoHTX.dpr/.dproj/.deployproj/.res`, `program`, `MainSource`,
+- [x] Переименовать проект: `HavoHTX.dpr/.dproj/.deployproj/.res`, `program`, `MainSource`,
       идентификатор `com.timhait.havohtx` (Android-пакет и `CFBundleIdentifier`).
-- [ ] Обновить `CLAUDE.md` (имя файла проекта в командах сборки).
+- [x] Обновить `CLAUDE.md` (имя файла проекта в командах сборки).
 
 ## 1. Экономия процессора
 - [ ] Ограничение частоты кадров: 30 по умолчанию, медленным эффектам 15–20.
