@@ -1,0 +1,68 @@
+# HavoHTX (бывш. FmxSnowfall, TEffectsTest)
+
+Погодные эффекты поверх рабочего стола Windows: прозрачное окно на весь экран,
+пропускающее клики, рисует снег (а дальше жару, ИКВ, дождь…) через Skia.
+Начат 2022-12-21, с декабря 2026 развивается как HavoHTX. План — в [TODO.md](TODO.md).
+
+## Окружение
+- RAD Studio 37.0: `D:\Progs\Embarcadero\Studio\37.0` (исходники RTL/FMX/Skia в `source\`).
+- Delphi FMX + Skia (`GlobalUseSkia := True` в .dpr). Основная цель — Win64.
+- Git: ветка `main`, приватный репозиторий на GitHub (аккаунт `TimHait`), `gh` авторизован.
+
+## Сборка
+Полная (перегенерирует .res с иконкой), через `cmd`:
+```bat
+call "D:\Progs\Embarcadero\Studio\37.0\bin\rsvars.bat"
+msbuild FmxSnowfall.dproj /t:Build /p:Config=Release /p:Platform=Win64 /v:minimal /nologo
+```
+Быстрая проверка компиляции из Git Bash (вывод в scratchpad):
+```sh
+MSYS_NO_PATHCONV=1 "/d/Progs/Embarcadero/Studio/37.0/bin/dcc64.exe" -B -Q \
+  "-NSSystem;Xml;Data;Datasnap;Web;Soap;Winapi;System.Win;FMX" "-E<win-path>" "-NU<win-path>" FmxSnowfall.dpr
+```
+Без `MSYS_NO_PATHCONV=1` Git Bash портит пути `-E`/`-NU`.
+
+## Проверка
+- Запуск exe, ожидание 3 с, затем замер `TotalProcessorTime` за 5 с (PowerShell) и скриншот
+  через `System.Drawing.Graphics.CopyFromScreen`. Закрыть процесс после проверки.
+- **Нагрузка на процессор — жёсткое требование.** После каждой функции — замер «было/стало».
+  База (12.2026, 1920×1080, 48 снежинок + сугроб): ~50% одного ядра, ~70 МБ. Почти всё —
+  пересылка прозрачного окна на весь экран каждый кадр, а не расчёт частиц.
+- `System.Drawing.Icon` (.NET Framework) не читает PNG-кадры в .ico — проверять через WPF `IconBitmapDecoder`.
+
+## Кодировки и файлы
+- `.pas`, `.dpr`: UTF-8 **с BOM**, CRLF. `.fmx`, `.dproj`, `.deployproj`: CRLF.
+- `sed -i` в Git Bash теряет CR, а повторная вставка BOM даёт двойной BOM
+  (компилятор тогда не узнаёт `program`). Править через Edit/Write или `perl -pi`,
+  после правки проверять `file <имя>`.
+- Новый модуль: добавить в `uses` .dpr (`Unit in 'Unit.pas'`) и `<DCCReference Include=.../>` в .dproj.
+- Пользователь может держать проект открытым в IDE: после внешних правок предупредить,
+  что проект нужно перезагрузить, а не сохранять поверх.
+
+## Правила кода
+- **Без TTimer** и без `Application.OnIdle`: кадры даёт `TSkAnimatedPaintBox`, время — `TStopwatch` (`dt`).
+- Без `with`. Комментарии — по-русски, коротко, про «почему».
+- В цикле кадра ничего не создавать и не удалять: пулы объектов, кэш спрайтов
+  (свечение и формы строятся один раз).
+- Шейдеры SkSL считаются на процессоре (окно рисуется программно): никаких
+  шейдеров на весь экран каждый кадр — только узкие полосы, пониженное разрешение, редкое обновление.
+- Код только для Windows — в модулях с `{$IFDEF MSWINDOWS}` внутри interface и implementation,
+  чтобы проект собирался и под другие платформы.
+- Не перехватывать клавиатуру и не следить за кареткой ввода (решено: отменено).
+- Картинки не скачивать (лицензии): всё рисуется процедурно, иконки — `Tools\IconGen`.
+
+## Устройство
+| Модуль | Роль |
+|---|---|
+| `frmMainUnit` | форма на весь экран, `WS_EX_TRANSPARENT`; кадр: `dt` → земля → `Update` → `Draw` |
+| `Snowfall.Engine` | `TSnowflake`, `TSnowfall`: пул, ветер, процедурные спрайты, приземление в сугроб |
+| `Snowfall.Drift` | сугроб (карта высот над «землёй»), таяние, капли |
+| `Snowfall.Taskbar` | положение панели задач (`SHAppBarMessage`) в логических px |
+| `Snowfall.Tray` | значок в трее и меню: Пауза, Добавить снежинку, Растопить сугроб, Выход |
+| `Tools\IconGen` | генератор всех иконок и заставок: `IconGen build 7 Icons` (seed 7) |
+
+Пауза по замыслу автора: снег стоит, снежинки вращаются на месте.
+
+## Git
+- Сообщения коммитов на английском, в конце строка `Co-Authored-By`.
+- Папки сборки в `.gitignore` привязаны к корню (`/Win64/`…), иначе игнорируется `Icons/Android`.
