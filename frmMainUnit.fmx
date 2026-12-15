@@ -11,6 +11,7 @@ object frmMain: TfrmMain
   FormFactor.Height = 480
   FormFactor.Devices = [Desktop]
   OnCreate = FormCreate
+  OnDestroy = FormDestroy
   DesignerMasterStyle = 0
   object grdpnlytMain: TGridPanelLayout
     Align = Top
@@ -69,7 +70,6 @@ object frmMain: TfrmMain
       Size.PlatformDefault = False
       StyleLookup = 'pausetoolbutton'
       TabOrder = 1
-      OnClick = btnPauseClick
     end
     object btnNewFlake: TButton
       Align = Client

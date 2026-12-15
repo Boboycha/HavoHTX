@@ -8,6 +8,7 @@ uses
   System.StartUpCopy,
   FMX.Forms,
   FMX.Skia,
+  Snowfall.Engine in 'Snowfall.Engine.pas',
   frmMainUnit in 'frmMainUnit.pas' {frmMain};
 
 {$R *.res}

@@ -278,6 +278,7 @@
         <DelphiCompile Include="$(MainSource)">
             <MainSource>MainSource</MainSource>
         </DelphiCompile>
+        <DCCReference Include="Snowfall.Engine.pas"/>
         <DCCReference Include="frmMainUnit.pas">
             <Form>frmMain</Form>
             <FormType>fmx</FormType>
