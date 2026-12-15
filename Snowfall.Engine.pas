@@ -45,11 +45,13 @@ type
     FWidth, FHeight: Single;
     FWind, FWindTarget, FWindTimer: Single;
     procedure BuildSprites(const ACount: Integer);
-    class function MakeFlakePath(const ARadius: Single): ISkPath; static;
     class function RandomGlowColor: TAlphaColor; static;
     procedure Respawn(const AFlake: TSnowflake);
     procedure UpdateWind(const ADeltaTime: Single);
   public
+    /// Контур снежинки с центром в (0,0). Форма зависит от Random:
+    /// задайте RandSeed, чтобы получить одну и ту же снежинку (см. Tools\IconGen).
+    class function MakeFlakePath(const ARadius: Single): ISkPath; static;
     constructor Create(const AFlakeCount, AVariantCount: Integer);
     destructor Destroy; override;
     /// Добавить снежинку: появляется над верхним краем.
