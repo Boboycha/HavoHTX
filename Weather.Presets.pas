@@ -23,6 +23,7 @@ type
     Wind: Single;          // сила порывов, см. TWeatherScene.WindScale
     Melt: Single;          // множитель таяния сугроба, см. TGroundCover.MeltRate
     Aqi: Integer;          // ИКВ погоды в оффлайне (индикатор, цвет смога)
+    Temperature: Single;   // °C погоды в оффлайне (табличка)
   end;
 
   /// Отчёт провайдера погоды (этап 6). Коды — WMO, как у Open-Meteo.
@@ -68,12 +69,13 @@ end;
 
 // Погода перечисляет только свои слои; остальные — ноль
 procedure Define(const APreset: TWeatherPreset; const AWind, AMelt: Single; const AAqi: Integer;
-  const ALayers: array of TLayerValue);
+  const ATemperature: Single; const ALayers: array of TLayerValue);
 begin
   FillChar(GParams[APreset], SizeOf(TPresetParams), 0);
   GParams[APreset].Wind := AWind;
   GParams[APreset].Melt := AMelt;
   GParams[APreset].Aqi := AAqi;
+  GParams[APreset].Temperature := ATemperature;
   for var L in ALayers do
     GParams[APreset].Layers[L.Kind] := L.Value;
 end;
@@ -129,22 +131,22 @@ begin
 end;
 
 initialization
-  //     погода          ветер таяние ИКВ  слои
-  Define(wpClear,        0.3,  1,     35,  []);
-  Define(wpCloudy,       0.6,  1,     35,  [LV(lkClouds, 1)]);
-  Define(wpFog,          0.1,  1,     45,  [LV(lkFog, 1), LV(lkClouds, 0.5)]);
-  Define(wpLightSnow,    0.5,  1,     30,  [LV(lkSnow, 0.3), LV(lkClouds, 0.5)]);
-  Define(wpSnow,         1,    1,     25,  [LV(lkSnow, 1), LV(lkClouds, 0.8)]);
-  Define(wpBlizzard,     2.8,  1,     20,  [LV(lkSnow, 1), LV(lkClouds, 1)]);
-  Define(wpFrost,        0.2,  0.2,   40,  [LV(lkFrost, 1), LV(lkSnow, 0.12)]);
-  Define(wpAurora,       0.3,  0.5,   20,  [LV(lkAurora, 1), LV(lkSnow, 0.1)]);
-  Define(wpHeat,         0.2,  8,     75,  [LV(lkHaze, 1), LV(lkSun, 1), LV(lkVignette, 1), LV(lkSweat, 1)]);
-  Define(wpDust,         1.3,  3,     165, [LV(lkDust, 1), LV(lkHaze, 0.5), LV(lkSun, 0.4),
+  //     погода          ветер таяние ИКВ  °C     слои
+  Define(wpClear,        0.3,  1,     35,   18,  []);
+  Define(wpCloudy,       0.6,  1,     35,   12,  [LV(lkClouds, 1)]);
+  Define(wpFog,          0.1,  1,     45,    4,  [LV(lkFog, 1), LV(lkClouds, 0.5)]);
+  Define(wpLightSnow,    0.5,  1,     30,   -2,  [LV(lkSnow, 0.3), LV(lkClouds, 0.5)]);
+  Define(wpSnow,         1,    1,     25,   -5,  [LV(lkSnow, 1), LV(lkClouds, 0.8)]);
+  Define(wpBlizzard,     2.8,  1,     20,  -12,  [LV(lkSnow, 1), LV(lkClouds, 1)]);
+  Define(wpFrost,        0.2,  0.2,   40,  -20,  [LV(lkFrost, 1), LV(lkSnow, 0.12)]);
+  Define(wpAurora,       0.3,  0.5,   20,  -25,  [LV(lkAurora, 1), LV(lkSnow, 0.1)]);
+  Define(wpHeat,         0.2,  8,     75,   42,  [LV(lkHaze, 1), LV(lkSun, 1), LV(lkVignette, 1), LV(lkSweat, 1)]);
+  Define(wpDust,         1.3,  3,     165,   33,  [LV(lkDust, 1), LV(lkHaze, 0.5), LV(lkSun, 0.4),
                                             LV(lkVignette, 0.5), LV(lkSmog, 0.3), LV(lkParticles, 0.5)]);
-  Define(wpSmog,         0.1,  1,     185, [LV(lkSmog, 1), LV(lkParticles, 1), LV(lkSun, 0.2)]);
-  Define(wpRain,         0.6,  6,     20,  [LV(lkRain, 0.7), LV(lkClouds, 0.9)]);
-  Define(wpStorm,        1.6,  6,     20,  [LV(lkRain, 1), LV(lkLightning, 1), LV(lkClouds, 1)]);
-  Define(wpHail,         1.2,  2,     20,  [LV(lkHail, 1), LV(lkRain, 0.4), LV(lkLightning, 0.5), LV(lkClouds, 1)]);
-  Define(wpSleet,        0.8,  4,     25,  [LV(lkSnow, 0.45), LV(lkRain, 0.45), LV(lkClouds, 0.9)]);
+  Define(wpSmog,         0.1,  1,     185,    6,  [LV(lkSmog, 1), LV(lkParticles, 1), LV(lkSun, 0.2)]);
+  Define(wpRain,         0.6,  6,     20,   10,  [LV(lkRain, 0.7), LV(lkClouds, 0.9)]);
+  Define(wpStorm,        1.6,  6,     20,   22,  [LV(lkRain, 1), LV(lkLightning, 1), LV(lkClouds, 1)]);
+  Define(wpHail,         1.2,  2,     20,   16,  [LV(lkHail, 1), LV(lkRain, 0.4), LV(lkLightning, 0.5), LV(lkClouds, 1)]);
+  Define(wpSleet,        0.8,  4,     25,    1,  [LV(lkSnow, 0.45), LV(lkRain, 0.45), LV(lkClouds, 0.9)]);
 
 end.

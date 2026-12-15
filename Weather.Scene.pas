@@ -54,6 +54,7 @@ type
     FWind, FWindTarget, FWindTimer: Single;
     FWindScale: Single;
     FAqi: Integer;
+    FTemperature: Single;
     FCursor: TPointF;
     FCursorRadius: Single;
     FHolePaint: ISkPaint;
@@ -82,6 +83,8 @@ type
     property WindScale: Single read FWindScale write SetWindScale;
     /// Индекс качества воздуха (US AQI) для смога и индикатора; -1 — неизвестен
     property Aqi: Integer read FAqi write FAqi;
+    /// Температура воздуха, °C; NaN — неизвестна
+    property Temperature: Single read FTemperature write FTemperature;
     /// Курсор в координатах сцены; радиус 0 — очистка у мыши выключена
     procedure SetCursor(const APos: TPointF; const ARadius: Single);
     property Cursor: TPointF read FCursor;
@@ -151,6 +154,7 @@ begin
   FCover := TGroundCover.Create;
   FWindScale := 1;
   FAqi := -1;
+  FTemperature := NaN;
   // «Дырка»: единичный радиальный градиент, режим DstOut стирает уже нарисованное.
   // Строится один раз, в кадре только сдвиг и масштаб
   FHolePaint := TSkPaint.Create;

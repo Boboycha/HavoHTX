@@ -60,6 +60,9 @@ type
     FBackPaint, FTextPaint: ISkPaint;
     FShownAqi: Integer;
     FText: string;
+    FShownTemp: Integer;   // округлённая; Low(Integer)+1 — неизвестна
+    FTempText: string;
+    FTempColor: TAlphaColor;
   protected
     procedure DoViewport(const AWidth, AHeight: Single); override;
     procedure DoUpdate(const ADeltaTime: Single; const APaused: Boolean); override;
@@ -229,6 +232,19 @@ end;
 
 { TAqiIndicator }
 
+// Цвет температуры: синий в мороз, белый около +10, оранжево-красный в жару
+function TemperatureColor(const ACelsius: Single): TAlphaColor;
+begin
+  if ACelsius <= 10 then
+    Result := TAlphaColorF.Create(
+      0.45 + 0.55 * EnsureRange((ACelsius + 20) / 30, 0, 1),
+      0.70 + 0.30 * EnsureRange((ACelsius + 20) / 30, 0, 1), 1).ToAlphaColor
+  else
+    Result := TAlphaColorF.Create(1,
+      1 - 0.65 * EnsureRange((ACelsius - 10) / 30, 0, 1),
+      1 - 0.85 * EnsureRange((ACelsius - 10) / 30, 0, 1)).ToAlphaColor;
+end;
+
 constructor TAqiIndicator.Create(const AIntensity: Single);
 begin
   inherited Create(AIntensity);
@@ -239,6 +255,7 @@ begin
   FTextPaint := TSkPaint.Create;
   FTextPaint.AntiAlias := True;
   FShownAqi := -2;
+  FShownTemp := Low(Integer);
 end;
 
 function TAqiIndicator.PreferredFps: Integer;
@@ -252,8 +269,10 @@ begin
 end;
 
 procedure TAqiIndicator.DoUpdate(const ADeltaTime: Single; const APaused: Boolean);
+var
+  Temp: Integer;
 begin
-  // Строку пересобираем только при смене значения
+  // Строки пересобираем только при смене значений
   if Scene.Aqi <> FShownAqi then
   begin
     FShownAqi := Scene.Aqi;
@@ -262,17 +281,42 @@ begin
     else
       FText := IntToStr(FShownAqi);
   end;
+  if IsNan(Scene.Temperature) then
+    Temp := Low(Integer) + 1
+  else
+    Temp := Round(Scene.Temperature);
+  if Temp <> FShownTemp then
+  begin
+    FShownTemp := Temp;
+    if IsNan(Scene.Temperature) then
+    begin
+      FTempText := '—';
+      FTempColor := TAlphaColors.Gray;
+    end
+    else
+    begin
+      if Temp > 0 then
+        FTempText := '+' + IntToStr(Temp) + '°'
+      else if Temp < 0 then
+        FTempText := '−' + IntToStr(-Temp) + '°'   // настоящий минус, не дефис
+      else
+        FTempText := '0°';
+      FTempColor := TemperatureColor(Temp);
+    end;
+  end;
 end;
 
 procedure TAqiIndicator.DoDraw(const ACanvas: ISkCanvas);
 const
-  BoxW = 86;
+  ColW = 86;               // колонка ИКВ; температура — вторая колонка
+  BoxW = ColW * 2;
   BoxH = 52;
 var
   Ground: TRectF;
   Box: TRectF;
   Color: TAlphaColor;
   Alpha: Byte;
+  X: Single;
 begin
   Ground := Scene.Ground;
   if Ground.IsEmpty then
@@ -291,12 +335,22 @@ begin
   FBackPaint.Color := Color;
   FBackPaint.Alpha := Alpha;
   ACanvas.DrawRoundRect(TRectF.Create(Box.Left + 6, Box.Top + 8, Box.Left + 12, Box.Bottom - 8), 3, 3, FBackPaint);
+  // Разделитель колонок
+  FBackPaint.Color := $40FFFFFF;
+  FBackPaint.Alpha := Round($40 * Intensity);
+  ACanvas.DrawRect(TRectF.Create(Box.Left + ColW, Box.Top + 10, Box.Left + ColW + 1, Box.Bottom - 10), FBackPaint);
   FTextPaint.Color := TAlphaColors.White;
   FTextPaint.Alpha := Alpha;
   ACanvas.DrawSimpleText('ИКВ', Box.Left + 20, Box.Top + 17, FSmallFont, FTextPaint);
+  X := Box.Left + ColW + 12;
+  FTextPaint.Alpha := Alpha;
+  ACanvas.DrawSimpleText('Температура', X, Box.Top + 17, FSmallFont, FTextPaint);
   FTextPaint.Color := Color;
   FTextPaint.Alpha := Alpha;
   ACanvas.DrawSimpleText(FText, Box.Left + 20, Box.Bottom - 10, FFont, FTextPaint);
+  FTextPaint.Color := FTempColor;
+  FTextPaint.Alpha := Alpha;
+  ACanvas.DrawSimpleText(FTempText, X, Box.Bottom - 10, FFont, FTextPaint);
 end;
 
 end.

@@ -147,7 +147,7 @@ begin
   FIntensityText.SetBounds(FormW - Pad - 48, FTop, 48, RowH);
   FIntensityText.TextSettings.HorzAlign := TTextAlign.Trailing;
   FTop := FTop + RowH;
-  FShowAqi := AddCheck('Индикатор качества воздуха (ИКВ) в углу');
+  FShowAqi := AddCheck('Табличка в углу: ИКВ и температура');
 
   AddLabel('Частота кадров', True);
   FFps := TComboBox.Create(Self);

@@ -68,6 +68,7 @@ begin
   FScene.WindScale := Params.Wind;
   FScene.Cover.MeltRate := Params.Melt;
   FScene.Aqi := Params.Aqi;
+  FScene.Temperature := Params.Temperature;
 end;
 
 function TWeatherDirector.Register<T>(const AKind: TLayerKind; const ALayer: T): T;
@@ -109,6 +110,7 @@ begin
   FScene.WindScale := WindScaleFromReport(AReport);
   // Реальный ИКВ задаёт плотность смога и взвеси сверх погоды
   FScene.Aqi := AReport.Aqi;
+  FScene.Temperature := AReport.Temperature;
   if AReport.Aqi >= 0 then
     for var Kind in [lkSmog, lkParticles] do
       if FLayers[Kind] <> nil then
