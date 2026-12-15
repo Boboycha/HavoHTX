@@ -11,12 +11,12 @@ type
   /// Оффлайн — погоду выбирает пользователь (или демо); онлайн — провайдер погоды
   TWeatherMode = (wmOffline, wmOnline);
 
-  TWeatherPreset = (wpClear, wpLightSnow, wpSnow, wpBlizzard, wpHeat, wpDust, wpSmog,
-    wpRain, wpStorm, wpHail, wpSleet);
+  TWeatherPreset = (wpClear, wpCloudy, wpFog, wpLightSnow, wpSnow, wpBlizzard, wpFrost,
+    wpAurora, wpHeat, wpDust, wpSmog, wpRain, wpStorm, wpHail, wpSleet);
 
   /// Слои, которыми управляют погоды; новый эффект — новый вид здесь
   TLayerKind = (lkSnow, lkHaze, lkDust, lkSun, lkVignette, lkSweat, lkSmog, lkParticles,
-    lkRain, lkLightning, lkHail);
+    lkRain, lkLightning, lkHail, lkFog, lkClouds, lkFrost, lkAurora);
 
   TPresetParams = record
     Layers: array[TLayerKind] of Single; // сила каждого слоя 0..1
@@ -35,22 +35,12 @@ type
 
 const
   PresetNames: array[TWeatherPreset] of string = (
-    'Ясно', 'Лёгкий снег', 'Снегопад', 'Метель', 'Жара', 'Пыльная мгла', 'Смог',
+    'Ясно', 'Облачно', 'Туман', 'Лёгкий снег', 'Снегопад', 'Метель', 'Мороз',
+    'Северное сияние', 'Жара', 'Пыльная мгла', 'Смог',
     'Дождь', 'Гроза', 'Град', 'Мокрый снег');
 
-  //                       снег марево пыль солнце виньетка пот смог взвесь дождь молния град
-  PresetParams: array[TWeatherPreset] of TPresetParams = (
-    (Layers: (0,   0,   0,   0,   0,   0,  0,   0,   0,   0,   0); Wind: 0.3; Melt: 1; Aqi: 35),
-    (Layers: (0.3, 0,   0,   0,   0,   0,  0,   0,   0,   0,   0); Wind: 0.5; Melt: 1; Aqi: 30),
-    (Layers: (1,   0,   0,   0,   0,   0,  0,   0,   0,   0,   0); Wind: 1;   Melt: 1; Aqi: 25),
-    (Layers: (1,   0,   0,   0,   0,   0,  0,   0,   0,   0,   0); Wind: 2.8; Melt: 1; Aqi: 20),
-    (Layers: (0,   1,   0,   1,   1,   1,  0,   0,   0,   0,   0); Wind: 0.2; Melt: 8; Aqi: 75),
-    (Layers: (0,   0.5, 1,   0.4, 0.5, 0,  0.3, 0.5, 0,   0,   0); Wind: 1.3; Melt: 3; Aqi: 165),
-    (Layers: (0,   0,   0,   0.2, 0,   0,  1,   1,   0,   0,   0); Wind: 0.1; Melt: 1; Aqi: 185),
-    (Layers: (0,   0,   0,   0,   0,   0,  0,   0,   0.7, 0,   0); Wind: 0.6; Melt: 6; Aqi: 20),
-    (Layers: (0,   0,   0,   0,   0,   0,  0,   0,   1,   1,   0); Wind: 1.6; Melt: 6; Aqi: 20),
-    (Layers: (0,   0,   0,   0,   0,   0,  0,   0,   0.4, 0.5, 1); Wind: 1.2; Melt: 2; Aqi: 20),
-    (Layers: (0.45,0,   0,   0,   0,   0,  0,   0,   0.45,0,   0); Wind: 0.8; Melt: 4; Aqi: 25));
+/// Сила слоёв, ветер, таяние и ИКВ погоды (таблица — в initialization)
+function PresetParams(const APreset: TWeatherPreset): TPresetParams;
 
 function PresetFromReport(const AReport: TWeatherReport): TWeatherPreset;
 /// Сила порывов по реальному ветру
@@ -61,10 +51,43 @@ implementation
 uses
   System.Math;
 
+type
+  TLayerValue = record
+    Kind: TLayerKind;
+    Value: Single;
+  end;
+
+var
+  GParams: array[TWeatherPreset] of TPresetParams;
+
+function LV(const AKind: TLayerKind; const AValue: Single): TLayerValue;
+begin
+  Result.Kind := AKind;
+  Result.Value := AValue;
+end;
+
+// Погода перечисляет только свои слои; остальные — ноль
+procedure Define(const APreset: TWeatherPreset; const AWind, AMelt: Single; const AAqi: Integer;
+  const ALayers: array of TLayerValue);
+begin
+  FillChar(GParams[APreset], SizeOf(TPresetParams), 0);
+  GParams[APreset].Wind := AWind;
+  GParams[APreset].Melt := AMelt;
+  GParams[APreset].Aqi := AAqi;
+  for var L in ALayers do
+    GParams[APreset].Layers[L.Kind] := L.Value;
+end;
+
+function PresetParams(const APreset: TWeatherPreset): TPresetParams;
+begin
+  Result := GParams[APreset];
+end;
+
 function PresetFromReport(const AReport: TWeatherReport): TWeatherPreset;
 const
   StormWind = 40;          // км/ч: сильный снег при таком ветре — метель
   HotDay = 35;             // °C: ясный день жарче — жара
+  FrostDay = -10;          // °C: ясный день холоднее — мороз
 begin
   case AReport.WeatherCode of
     71, 77, 85:            // слабый снег, снежные зёрна, слабый ливневый снег
@@ -84,13 +107,19 @@ begin
       Result := wpStorm;
     96, 99:                // гроза с градом
       Result := wpHail;
+    45, 48:                // туман, изморозь
+      Result := wpFog;
     0..3:                  // ясно или облачно
       if AReport.Temperature >= HotDay then
         Result := wpHeat
+      else if AReport.Temperature <= FrostDay then
+        Result := wpFrost
+      else if AReport.WeatherCode >= 2 then
+        Result := wpCloudy
       else
         Result := wpClear;
   else
-    Result := wpClear;     // туман — когда появится его слой
+    Result := wpClear;
   end;
 end;
 
@@ -98,5 +127,24 @@ function WindScaleFromReport(const AReport: TWeatherReport): Single;
 begin
   Result := EnsureRange(AReport.WindSpeed / 15, 0.2, 3);
 end;
+
+initialization
+  //     погода          ветер таяние ИКВ  слои
+  Define(wpClear,        0.3,  1,     35,  []);
+  Define(wpCloudy,       0.6,  1,     35,  [LV(lkClouds, 1)]);
+  Define(wpFog,          0.1,  1,     45,  [LV(lkFog, 1), LV(lkClouds, 0.5)]);
+  Define(wpLightSnow,    0.5,  1,     30,  [LV(lkSnow, 0.3), LV(lkClouds, 0.5)]);
+  Define(wpSnow,         1,    1,     25,  [LV(lkSnow, 1), LV(lkClouds, 0.8)]);
+  Define(wpBlizzard,     2.8,  1,     20,  [LV(lkSnow, 1), LV(lkClouds, 1)]);
+  Define(wpFrost,        0.2,  0.2,   40,  [LV(lkFrost, 1), LV(lkSnow, 0.12)]);
+  Define(wpAurora,       0.3,  0.5,   20,  [LV(lkAurora, 1), LV(lkSnow, 0.1)]);
+  Define(wpHeat,         0.2,  8,     75,  [LV(lkHaze, 1), LV(lkSun, 1), LV(lkVignette, 1), LV(lkSweat, 1)]);
+  Define(wpDust,         1.3,  3,     165, [LV(lkDust, 1), LV(lkHaze, 0.5), LV(lkSun, 0.4),
+                                            LV(lkVignette, 0.5), LV(lkSmog, 0.3), LV(lkParticles, 0.5)]);
+  Define(wpSmog,         0.1,  1,     185, [LV(lkSmog, 1), LV(lkParticles, 1), LV(lkSun, 0.2)]);
+  Define(wpRain,         0.6,  6,     20,  [LV(lkRain, 0.7), LV(lkClouds, 0.9)]);
+  Define(wpStorm,        1.6,  6,     20,  [LV(lkRain, 1), LV(lkLightning, 1), LV(lkClouds, 1)]);
+  Define(wpHail,         1.2,  2,     20,  [LV(lkHail, 1), LV(lkRain, 0.4), LV(lkLightning, 0.5), LV(lkClouds, 1)]);
+  Define(wpSleet,        0.8,  4,     25,  [LV(lkSnow, 0.45), LV(lkRain, 0.45), LV(lkClouds, 0.9)]);
 
 end.

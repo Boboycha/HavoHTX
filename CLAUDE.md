@@ -70,6 +70,7 @@ MSYS_NO_PATHCONV=1 "/d/Progs/Embarcadero/Studio/37.0/bin/dcc64.exe" -B -Q \
 | `Weather.Heat` | жара и пыль: `THeatHaze` (марево), `TDustHaze` (мгла), `TSunLayer`, `TVignette`, `TSweatLayer` («пот») |
 | `Weather.Air` | ИКВ: `TSmogLayer` (цвет по категории US AQI), `TParticlesLayer` (PM), `TAqiIndicator` (табличка в углу, по настройке) |
 | `Weather.Rain` | осадки: `TRainLayer` (штрихи и брызги), `TLightningLayer` (молния и вспышка), `THailLayer` (град) |
+| `Weather.Sky` | небо и холод: `TFogLayer`, `TCloudsLayer`, `TFrostLayer` (иней из углов), `TAuroraLayer` (сияние) |
 | `Snowfall.Taskbar` | положение панели задач (`SHAppBarMessage`) в логических px |
 | `Snowfall.Tray` | значок в трее и меню: Настройки…, Погода ▸, Демо ▸ (смена по кругу, добавить снежинку, растопить сугроб), Пауза, Выход |
 | `Snowfall.Power` | автопауза и батарея: блокировка, экран, питание — события Windows; полноэкранное приложение — опрос раз в 1 с |

@@ -61,7 +61,7 @@ procedure TWeatherDirector.Apply(const AFadeSeconds: Single);
 var
   Params: TPresetParams;
 begin
-  Params := PresetParams[FPreset];
+  Params := PresetParams(FPreset);
   for var Kind := Low(TLayerKind) to High(TLayerKind) do
     if FLayers[Kind] <> nil then
       FLayers[Kind].FadeTo(Params.Layers[Kind] * FIntensity, AFadeSeconds);

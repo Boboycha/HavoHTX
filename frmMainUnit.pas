@@ -5,7 +5,7 @@ interface
 uses
   System.SysUtils, System.Types, System.UITypes, System.Classes, System.Diagnostics,
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Skia, System.Skia,
-  FMX.DisplayLink, Weather.Presets, Weather.Scene, Snowfall.Engine, Weather.Director, Weather.Heat, Weather.Air, Weather.Rain,
+  FMX.DisplayLink, Weather.Presets, Weather.Scene, Snowfall.Engine, Weather.Director, Weather.Heat, Weather.Air, Weather.Rain, Weather.Sky,
   Havo.Settings
   {$IFDEF MSWINDOWS}, Snowfall.Tray, Snowfall.Power, Havo.SettingsForm{$ENDIF};
 
@@ -82,16 +82,21 @@ begin
   // Порядок добавления — порядок рисования: фон и дымка снизу, частицы сверху.
   // Слои создаются с нулевой силой, её задаёт погода
   FDirector.Register(lkVignette, FScene.Add(TVignette.Create));
+  FDirector.Register(lkAurora, FScene.Add(TAuroraLayer.Create));
+  FDirector.Register(lkClouds, FScene.Add(TCloudsLayer.Create));
   FDirector.Register(lkDust, FScene.Add(TDustHaze.Create));
   FDirector.Register(lkSun, FScene.Add(TSunLayer.Create));
   FDirector.Register(lkHaze, FScene.Add(THeatHaze.Create));
   FDirector.Register(lkSweat, FScene.Add(TSweatLayer.Create));
   FDirector.Register(lkSmog, FScene.Add(TSmogLayer.Create));
   FDirector.Register(lkParticles, FScene.Add(TParticlesLayer.Create));
+  FDirector.Register(lkFog, FScene.Add(TFogLayer.Create));
   FSnow := FDirector.Register(lkSnow, FScene.Add(TSnowfall.Create(FlakeCount, VariantCount)));
   FDirector.Register(lkRain, FScene.Add(TRainLayer.Create));
   FDirector.Register(lkHail, FScene.Add(THailLayer.Create));
   FDirector.Register(lkLightning, FScene.Add(TLightningLayer.Create));
+  // Иней — на «стекле», поверх всей погоды
+  FDirector.Register(lkFrost, FScene.Add(TFrostLayer.Create));
   FAqiBadge := FScene.Add(TAqiIndicator.Create);
   FDirector.OnChange := SyncTray; // демо сменило погоду
   FSettings.Load;
