@@ -11,7 +11,7 @@ uses
   Winapi.Windows, Winapi.Messages, Winapi.ShellAPI, System.Classes, System.SysUtils;
 
 type
-  TTrayCommand = (tcPause, tcAddFlake, tcClearDrift, tcExit);
+  TTrayCommand = (tcSettings, tcPause, tcAddFlake, tcClearDrift, tcExit);
 
   TSnowTray = class
   private const
@@ -39,7 +39,7 @@ implementation
 {$IFDEF MSWINDOWS}
 
 const
-  MenuIds: array[TTrayCommand] of UINT = (1, 2, 3, 4);
+  MenuIds: array[TTrayCommand] of UINT = (5, 1, 2, 3, 4);
 
 { TSnowTray }
 
@@ -82,6 +82,9 @@ var
 begin
   Menu := CreatePopupMenu;
   try
+    AppendMenu(Menu, MF_STRING, MenuIds[tcSettings], 'Настройки…');
+    SetMenuDefaultItem(Menu, MenuIds[tcSettings], 0);
+    AppendMenu(Menu, MF_SEPARATOR, 0, nil);
     AppendMenu(Menu, MF_STRING or Checked[FPaused], MenuIds[tcPause], 'Пауза');
     AppendMenu(Menu, MF_STRING, MenuIds[tcAddFlake], 'Добавить снежинку');
     AppendMenu(Menu, MF_STRING, MenuIds[tcClearDrift], 'Растопить сугроб');

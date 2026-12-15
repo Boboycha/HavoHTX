@@ -5,8 +5,8 @@ interface
 uses
   System.SysUtils, System.Types, System.UITypes, System.Classes, System.Diagnostics,
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Skia, System.Skia,
-  FMX.DisplayLink, Weather.Scene, Snowfall.Engine
-  {$IFDEF MSWINDOWS}, Snowfall.Tray, Snowfall.Power{$ENDIF};
+  FMX.DisplayLink, Weather.Scene, Snowfall.Engine, Havo.Settings
+  {$IFDEF MSWINDOWS}, Snowfall.Tray, Snowfall.Power, Havo.SettingsForm{$ENDIF};
 
 type
   TfrmMain = class(TForm)
@@ -31,18 +31,22 @@ type
     FLastTime: Double;
     FGroundTimer: Double;
     FPaused: Boolean;
+    FSettings: TSettings;
     FDisplayLink: IFMXDisplayLinkService;
     FPowerTimer: Double;
     {$IFDEF MSWINDOWS}
     FTray: TSnowTray;
     FPower: TPowerWatcher;
+    FSettingsForm: TSettingsForm;
     FAway: Boolean;
     procedure MakeClickThrough;
     procedure TrayCommand(ACommand: TTrayCommand);
     procedure PowerChanged(Sender: TObject);
+    procedure ShowSettingsForm;
     {$ENDIF}
     procedure DisplayTick(const ATime, ADeltaTime: Double);
     procedure ApplyFrameRate;
+    procedure ApplySettings(const ASettings: TSettings; const AFadeSeconds: Single);
     procedure UpdateGround(const ADeltaTime: Double);
     procedure SnowBoxAnimationDraw(ASender: TObject; const ACanvas: ISkCanvas;
       const ADest: TRectF; const AProgress: Double; const AOpacity: Single);
@@ -69,6 +73,8 @@ begin
   Randomize;
   FScene := TWeatherScene.Create;
   FSnow := FScene.Add(TSnowfall.Create(FlakeCount, VariantCount));
+  FSettings.Load;
+  ApplySettings(FSettings, 0);
 
   // Один холст Skia на весь экран. Кадры приходят от системы анимации FMX
   // (без TTimer и OnIdle), скорость считается по реальному времени.
@@ -85,6 +91,9 @@ begin
   FPower := TPowerWatcher.Create;
   FPower.OnChange := PowerChanged;
   PowerChanged(nil);
+  // HavoHTX.exe -settings: сразу открыть настройки (ярлык, проверка)
+  if FindCmdLineSwitch('settings') then
+    TThread.ForceQueue(nil, ShowSettingsForm);
   {$ENDIF}
   ApplyFrameRate;
 
@@ -133,10 +142,24 @@ procedure TfrmMain.TrayCommand(ACommand: TTrayCommand);
 begin
   case ACommand of
     tcPause:      FPaused := FTray.Paused;
+    tcSettings:   ShowSettingsForm;
     tcAddFlake:   FSnow.AddFlake;
     tcClearDrift: FScene.Cover.Clear;
     tcExit:       Close;
   end;
+end;
+
+procedure TfrmMain.ShowSettingsForm;
+begin
+  if FSettingsForm = nil then
+    FSettingsForm := TSettingsForm.CreateWith(Self, FSettings,
+      procedure(ASettings: TSettings)
+      begin
+        ApplySettings(ASettings, 1);
+      end);
+  FSettingsForm.Show;
+  FSettingsForm.BringToFront;
+  FSettingsForm.Activate;
 end;
 
 procedure TfrmMain.PowerChanged(Sender: TObject);
@@ -167,14 +190,24 @@ var
   Fps: Integer;
 begin
   // Столько, сколько просят активные слои, но не больше потолка
-  Fps := EnsureRange(FScene.PreferredFps, FpsAway, FpsActive);
+  Fps := EnsureRange(FScene.PreferredFps, FpsAway, Min(FSettings.MaxFps, FpsActive));
   {$IFDEF MSWINDOWS}
   if FAway then
     Fps := FpsAway
-  else if FPower.OnBattery then
+  else if (FPower <> nil) and FPower.OnBattery then
     Fps := Min(Fps, FpsBattery);
   {$ENDIF}
   GlobalPreferredFramesPerSecond := Fps;
+end;
+
+procedure TfrmMain.ApplySettings(const ASettings: TSettings; const AFadeSeconds: Single);
+begin
+  FSettings := ASettings;
+  if FSettings.SnowEnabled then
+    FSnow.FadeTo(FSettings.SnowIntensity / 100, AFadeSeconds)
+  else
+    FSnow.FadeTo(0, AFadeSeconds);
+  ApplyFrameRate;
 end;
 
 procedure TfrmMain.DisplayTick(const ATime, ADeltaTime: Double);

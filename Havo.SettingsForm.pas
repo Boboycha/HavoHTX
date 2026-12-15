@@ -1,0 +1,223 @@
+﻿unit Havo.SettingsForm;
+
+// Окно настроек: обычная форма, открывается из трея. Строится в коде.
+// Изменения применяются сразу (OnChange), файл пишется при закрытии.
+
+interface
+
+uses
+  System.SysUtils, System.Classes, System.UITypes, FMX.Types, FMX.Forms, FMX.Controls,
+  FMX.StdCtrls, FMX.ListBox, Havo.Settings;
+
+type
+  TSettingsForm = class(TForm)
+  private
+    FSettings: TSettings;
+    FOnChange: TProc<TSettings>;
+    FLoading: Boolean;
+    FOffline, FOnline: TRadioButton;
+    FSnow: TCheckBox;
+    FIntensity: TTrackBar;
+    FIntensityText: TLabel;
+    FFps: TComboBox;
+    FMouse: TCheckBox;
+    FRadius: TTrackBar;
+    FSound: TCheckBox;
+    FTop: Single;
+    function AddLabel(const AText: string; const AHeader: Boolean = False): TLabel;
+    function AddCheck(const AText: string): TCheckBox;
+    function AddRadio(const AText: string): TRadioButton;
+    function AddTrack(const AMax: Single): TTrackBar;
+    procedure BuildUi;
+    procedure ShowSettings;
+    procedure ControlChanged(Sender: TObject);
+    procedure CloseClick(Sender: TObject);
+    procedure FormClose(Sender: TObject; var Action: TCloseAction);
+  public
+    constructor CreateWith(AOwner: TComponent; const ASettings: TSettings;
+      const AOnChange: TProc<TSettings>);
+    property Settings: TSettings read FSettings;
+  end;
+
+implementation
+
+const
+  Pad = 16;
+  RowH = 28;
+  FormW = 400;
+
+{ TSettingsForm }
+
+constructor TSettingsForm.CreateWith(AOwner: TComponent; const ASettings: TSettings;
+  const AOnChange: TProc<TSettings>);
+begin
+  inherited CreateNew(AOwner);
+  FSettings := ASettings;
+  FOnChange := AOnChange;
+  Caption := 'HavoHTX — настройки';
+  BorderStyle := TFmxFormBorderStyle.Single;
+  BorderIcons := [TBorderIcon.biSystemMenu];
+  // Поверх окна погоды, которое само лежит поверх всего
+  FormStyle := TFormStyle.StayOnTop;
+  Position := TFormPosition.ScreenCenter;
+  OnClose := FormClose;
+  // Пока окно строится, ползунки и флажки шлют OnChange — пропускаем их
+  FLoading := True;
+  BuildUi;
+  ShowSettings;
+end;
+
+function TSettingsForm.AddLabel(const AText: string; const AHeader: Boolean): TLabel;
+begin
+  if AHeader then
+    FTop := FTop + 8;
+  Result := TLabel.Create(Self);
+  Result.Parent := Self;
+  Result.SetBounds(Pad, FTop, FormW - 2 * Pad, RowH);
+  Result.Text := AText;
+  if AHeader then
+  begin
+    Result.StyledSettings := Result.StyledSettings - [TStyledSetting.Style];
+    Result.TextSettings.Font.Style := [TFontStyle.fsBold];
+  end;
+  FTop := FTop + RowH;
+end;
+
+function TSettingsForm.AddCheck(const AText: string): TCheckBox;
+begin
+  Result := TCheckBox.Create(Self);
+  Result.Parent := Self;
+  Result.SetBounds(Pad, FTop, FormW - 2 * Pad, RowH);
+  Result.Text := AText;
+  Result.OnChange := ControlChanged;
+  FTop := FTop + RowH;
+end;
+
+function TSettingsForm.AddRadio(const AText: string): TRadioButton;
+begin
+  Result := TRadioButton.Create(Self);
+  Result.Parent := Self;
+  Result.SetBounds(Pad, FTop, FormW - 2 * Pad, RowH);
+  Result.Text := AText;
+  Result.GroupName := 'Mode';
+  Result.OnChange := ControlChanged;
+  FTop := FTop + RowH;
+end;
+
+function TSettingsForm.AddTrack(const AMax: Single): TTrackBar;
+begin
+  Result := TTrackBar.Create(Self);
+  Result.Parent := Self;
+  Result.SetBounds(Pad + 24, FTop, FormW - 2 * Pad - 24 - 56, RowH);
+  Result.Max := AMax;
+  Result.OnChange := ControlChanged;
+end;
+
+procedure TSettingsForm.BuildUi;
+var
+  CloseButton: TButton;
+begin
+  FTop := Pad - 8;
+
+  AddLabel('Режим', True);
+  FOffline := AddRadio('Оффлайн — погоду выбираю сам');
+  FOnline := AddRadio('Онлайн — по реальной погоде (скоро)');
+  FOnline.Enabled := False;
+
+  AddLabel('Эффекты', True);
+  FSnow := AddCheck('Снег');
+  FIntensity := AddTrack(100);
+  FIntensityText := TLabel.Create(Self);
+  FIntensityText.Parent := Self;
+  FIntensityText.SetBounds(FormW - Pad - 48, FTop, 48, RowH);
+  FIntensityText.TextSettings.HorzAlign := TTextAlign.Trailing;
+  FTop := FTop + RowH;
+
+  AddLabel('Частота кадров', True);
+  FFps := TComboBox.Create(Self);
+  FFps.Parent := Self;
+  FFps.SetBounds(Pad, FTop, 160, RowH);
+  for var Fps in FpsChoices do
+    FFps.Items.Add(Format('%d кадров/с', [Fps]));
+  FFps.OnChange := ControlChanged;
+  FTop := FTop + RowH + 4;
+
+  AddLabel('Мышь', True);
+  FMouse := AddCheck('Частицы расступаются вокруг курсора (скоро)');
+  FMouse.Enabled := False;
+  FRadius := AddTrack(400);
+  FRadius.Min := 40;
+  FRadius.Enabled := False;
+  FTop := FTop + RowH;
+
+  AddLabel('Звук', True);
+  FSound := AddCheck('Звуки погоды (скоро)');
+  FSound.Enabled := False;
+
+  FTop := FTop + 12;
+  CloseButton := TButton.Create(Self);
+  CloseButton.Parent := Self;
+  CloseButton.SetBounds(FormW - Pad - 100, FTop, 100, 30);
+  CloseButton.Text := 'Закрыть';
+  CloseButton.Cancel := True;
+  CloseButton.Default := True;
+  CloseButton.OnClick := CloseClick;
+
+  ClientWidth := FormW;
+  ClientHeight := Round(FTop + 30 + Pad);
+end;
+
+procedure TSettingsForm.ShowSettings;
+begin
+  FLoading := True;
+  try
+    FOffline.IsChecked := FSettings.Mode = wmOffline;
+    FOnline.IsChecked := FSettings.Mode = wmOnline;
+    FSnow.IsChecked := FSettings.SnowEnabled;
+    FIntensity.Value := FSettings.SnowIntensity;
+    FIntensityText.Text := Format('%d%%', [FSettings.SnowIntensity]);
+    FFps.ItemIndex := 0;
+    for var I := 0 to High(FpsChoices) do
+      if FpsChoices[I] = FSettings.MaxFps then
+        FFps.ItemIndex := I;
+    FMouse.IsChecked := FSettings.MouseClear;
+    FRadius.Value := FSettings.MouseRadius;
+    FSound.IsChecked := FSettings.Sound;
+  finally
+    FLoading := False;
+  end;
+end;
+
+procedure TSettingsForm.ControlChanged(Sender: TObject);
+begin
+  if FLoading then
+    Exit;
+  if FOnline.IsChecked then
+    FSettings.Mode := wmOnline
+  else
+    FSettings.Mode := wmOffline;
+  FSettings.SnowEnabled := FSnow.IsChecked;
+  FSettings.SnowIntensity := Round(FIntensity.Value);
+  FIntensityText.Text := Format('%d%%', [FSettings.SnowIntensity]);
+  if FFps.ItemIndex >= 0 then
+    FSettings.MaxFps := FpsChoices[FFps.ItemIndex];
+  FSettings.MouseClear := FMouse.IsChecked;
+  FSettings.MouseRadius := Round(FRadius.Value);
+  FSettings.Sound := FSound.IsChecked;
+  if Assigned(FOnChange) then
+    FOnChange(FSettings);
+end;
+
+procedure TSettingsForm.CloseClick(Sender: TObject);
+begin
+  Close;
+end;
+
+procedure TSettingsForm.FormClose(Sender: TObject; var Action: TCloseAction);
+begin
+  // Окно живёт до выхода из программы: повторное открытие мгновенное
+  Action := TCloseAction.caHide;
+  FSettings.Save;
+end;
+
+end.

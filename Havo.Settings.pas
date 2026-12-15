@@ -1,0 +1,96 @@
+﻿unit Havo.Settings;
+
+// Настройки приложения: %APPDATA%\HavoHTX\settings.ini (UTF-8).
+// Файл читается при старте и пишется при закрытии окна настроек.
+
+interface
+
+type
+  TWeatherMode = (wmOffline, wmOnline);
+
+  TSettings = record
+    Mode: TWeatherMode;
+    SnowEnabled: Boolean;
+    SnowIntensity: Integer;  // %, 0..100
+    MaxFps: Integer;         // 15, 20 или 30
+    MouseClear: Boolean;     // этап 3
+    MouseRadius: Integer;    // px, этап 3
+    Sound: Boolean;          // этап 5
+    class function Default: TSettings; static;
+    class function FileName: string; static;
+    procedure Load;
+    procedure Save;
+  end;
+
+const
+  FpsChoices: array[0..2] of Integer = (15, 20, 30);
+
+implementation
+
+uses
+  System.SysUtils, System.IOUtils, System.IniFiles, System.Math;
+
+const
+  SectionWeather = 'Weather';
+  SectionApp = 'App';
+
+class function TSettings.Default: TSettings;
+begin
+  Result.Mode := wmOffline;
+  Result.SnowEnabled := True;
+  Result.SnowIntensity := 100;
+  Result.MaxFps := 30;
+  Result.MouseClear := False;
+  Result.MouseRadius := 120;
+  Result.Sound := False;
+end;
+
+class function TSettings.FileName: string;
+begin
+  // GetHomePath на Windows — %APPDATA%
+  Result := TPath.Combine(TPath.Combine(TPath.GetHomePath, 'HavoHTX'), 'settings.ini');
+end;
+
+procedure TSettings.Load;
+var
+  Ini: TMemIniFile;
+begin
+  Self := Default;
+  if not TFile.Exists(FileName) then
+    Exit;
+  Ini := TMemIniFile.Create(FileName, TEncoding.UTF8);
+  try
+    Mode := TWeatherMode(EnsureRange(Ini.ReadInteger(SectionWeather, 'Mode', Ord(Mode)),
+      Ord(Low(TWeatherMode)), Ord(High(TWeatherMode))));
+    SnowEnabled := Ini.ReadBool(SectionWeather, 'Snow', SnowEnabled);
+    SnowIntensity := EnsureRange(Ini.ReadInteger(SectionWeather, 'SnowIntensity', SnowIntensity), 0, 100);
+    MaxFps := EnsureRange(Ini.ReadInteger(SectionApp, 'MaxFps', MaxFps), FpsChoices[0], FpsChoices[High(FpsChoices)]);
+    MouseClear := Ini.ReadBool(SectionApp, 'MouseClear', MouseClear);
+    MouseRadius := EnsureRange(Ini.ReadInteger(SectionApp, 'MouseRadius', MouseRadius), 40, 400);
+    Sound := Ini.ReadBool(SectionApp, 'Sound', Sound);
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure TSettings.Save;
+var
+  Ini: TMemIniFile;
+begin
+  ForceDirectories(ExtractFilePath(FileName));
+  Ini := TMemIniFile.Create(FileName, TEncoding.UTF8);
+  try
+    Ini.WriteInteger(SectionWeather, 'Mode', Ord(Mode));
+    Ini.WriteBool(SectionWeather, 'Snow', SnowEnabled);
+    Ini.WriteInteger(SectionWeather, 'SnowIntensity', SnowIntensity);
+    Ini.WriteInteger(SectionApp, 'MaxFps', MaxFps);
+    Ini.WriteBool(SectionApp, 'MouseClear', MouseClear);
+    Ini.WriteInteger(SectionApp, 'MouseRadius', MouseRadius);
+    Ini.WriteBool(SectionApp, 'Sound', Sound);
+    Ini.UpdateFile;
+  finally
+    Ini.Free;
+  end;
+end;
+
+end.

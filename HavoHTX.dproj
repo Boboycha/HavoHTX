@@ -284,6 +284,8 @@
         <DCCReference Include="Snowfall.Taskbar.pas"/>
         <DCCReference Include="Snowfall.Tray.pas"/>
         <DCCReference Include="Snowfall.Power.pas"/>
+        <DCCReference Include="Havo.Settings.pas"/>
+        <DCCReference Include="Havo.SettingsForm.pas"/>
         <DCCReference Include="frmMainUnit.pas">
             <Form>frmMain</Form>
             <FormType>fmx</FormType>
