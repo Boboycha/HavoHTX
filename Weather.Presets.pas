@@ -11,10 +11,12 @@ type
   /// Оффлайн — погоду выбирает пользователь (или демо); онлайн — провайдер погоды
   TWeatherMode = (wmOffline, wmOnline);
 
-  TWeatherPreset = (wpClear, wpLightSnow, wpSnow, wpBlizzard, wpHeat, wpDust, wpSmog);
+  TWeatherPreset = (wpClear, wpLightSnow, wpSnow, wpBlizzard, wpHeat, wpDust, wpSmog,
+    wpRain, wpStorm, wpHail, wpSleet);
 
   /// Слои, которыми управляют погоды; новый эффект — новый вид здесь
-  TLayerKind = (lkSnow, lkHaze, lkDust, lkSun, lkVignette, lkSweat, lkSmog, lkParticles);
+  TLayerKind = (lkSnow, lkHaze, lkDust, lkSun, lkVignette, lkSweat, lkSmog, lkParticles,
+    lkRain, lkLightning, lkHail);
 
   TPresetParams = record
     Layers: array[TLayerKind] of Single; // сила каждого слоя 0..1
@@ -33,17 +35,22 @@ type
 
 const
   PresetNames: array[TWeatherPreset] of string = (
-    'Ясно', 'Лёгкий снег', 'Снегопад', 'Метель', 'Жара', 'Пыльная мгла', 'Смог');
+    'Ясно', 'Лёгкий снег', 'Снегопад', 'Метель', 'Жара', 'Пыльная мгла', 'Смог',
+    'Дождь', 'Гроза', 'Град', 'Мокрый снег');
 
-  //                       снег марево пыль солнце виньетка пот смог взвесь
+  //                       снег марево пыль солнце виньетка пот смог взвесь дождь молния град
   PresetParams: array[TWeatherPreset] of TPresetParams = (
-    (Layers: (0,   0,   0,   0,   0,   0,  0,   0);   Wind: 0.3; Melt: 1; Aqi: 35),
-    (Layers: (0.3, 0,   0,   0,   0,   0,  0,   0);   Wind: 0.5; Melt: 1; Aqi: 30),
-    (Layers: (1,   0,   0,   0,   0,   0,  0,   0);   Wind: 1;   Melt: 1; Aqi: 25),
-    (Layers: (1,   0,   0,   0,   0,   0,  0,   0);   Wind: 2.8; Melt: 1; Aqi: 20),
-    (Layers: (0,   1,   0,   1,   1,   1,  0,   0);   Wind: 0.2; Melt: 8; Aqi: 75),
-    (Layers: (0,   0.5, 1,   0.4, 0.5, 0,  0.3, 0.5); Wind: 1.3; Melt: 3; Aqi: 165),
-    (Layers: (0,   0,   0,   0.2, 0,   0,  1,   1);   Wind: 0.1; Melt: 1; Aqi: 185));
+    (Layers: (0,   0,   0,   0,   0,   0,  0,   0,   0,   0,   0); Wind: 0.3; Melt: 1; Aqi: 35),
+    (Layers: (0.3, 0,   0,   0,   0,   0,  0,   0,   0,   0,   0); Wind: 0.5; Melt: 1; Aqi: 30),
+    (Layers: (1,   0,   0,   0,   0,   0,  0,   0,   0,   0,   0); Wind: 1;   Melt: 1; Aqi: 25),
+    (Layers: (1,   0,   0,   0,   0,   0,  0,   0,   0,   0,   0); Wind: 2.8; Melt: 1; Aqi: 20),
+    (Layers: (0,   1,   0,   1,   1,   1,  0,   0,   0,   0,   0); Wind: 0.2; Melt: 8; Aqi: 75),
+    (Layers: (0,   0.5, 1,   0.4, 0.5, 0,  0.3, 0.5, 0,   0,   0); Wind: 1.3; Melt: 3; Aqi: 165),
+    (Layers: (0,   0,   0,   0.2, 0,   0,  1,   1,   0,   0,   0); Wind: 0.1; Melt: 1; Aqi: 185),
+    (Layers: (0,   0,   0,   0,   0,   0,  0,   0,   0.7, 0,   0); Wind: 0.6; Melt: 6; Aqi: 20),
+    (Layers: (0,   0,   0,   0,   0,   0,  0,   0,   1,   1,   0); Wind: 1.6; Melt: 6; Aqi: 20),
+    (Layers: (0,   0,   0,   0,   0,   0,  0,   0,   0.4, 0.5, 1); Wind: 1.2; Melt: 2; Aqi: 20),
+    (Layers: (0.45,0,   0,   0,   0,   0,  0,   0,   0.45,0,   0); Wind: 0.8; Melt: 4; Aqi: 25));
 
 function PresetFromReport(const AReport: TWeatherReport): TWeatherPreset;
 /// Сила порывов по реальному ветру
@@ -69,13 +76,21 @@ begin
         Result := wpBlizzard
       else
         Result := wpSnow;
+    51..65, 80..82:        // морось, дождь, ливень
+      Result := wpRain;
+    66, 67:                // ледяной дождь
+      Result := wpSleet;
+    95:                    // гроза
+      Result := wpStorm;
+    96, 99:                // гроза с градом
+      Result := wpHail;
     0..3:                  // ясно или облачно
       if AReport.Temperature >= HotDay then
         Result := wpHeat
       else
         Result := wpClear;
   else
-    Result := wpClear;     // дождь, туман, гроза — когда появятся их слои
+    Result := wpClear;     // туман — когда появится его слой
   end;
 end;
 
