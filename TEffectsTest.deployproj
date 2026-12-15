@@ -10,33 +10,6 @@
     <ItemGroup Condition="'$(Platform)'=='Win64'"/>
     <ItemGroup Condition="'$(Platform)'=='Linux64'"/>
     <ItemGroup Condition="'$(Platform)'=='Win32'">
-        <DeployFile Include="Images\images (11).png" Condition="'$(Config)'=='Debug'">
-            <RemoteDir>TEffectsTest\</RemoteDir>
-            <RemoteName>images (11).png</RemoteName>
-            <DeployClass>ProjectFile</DeployClass>
-            <Operation>0</Operation>
-            <LocalCommand/>
-            <RemoteCommand/>
-            <Overwrite>True</Overwrite>
-        </DeployFile>
-        <DeployFile Include="Images\images (11).png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>TEffectsTest\</RemoteDir>
-            <RemoteName>images (11).png</RemoteName>
-            <DeployClass>ProjectFile</DeployClass>
-            <Operation>0</Operation>
-            <LocalCommand/>
-            <RemoteCommand/>
-            <Overwrite>True</Overwrite>
-        </DeployFile>
-        <DeployFile Include="Images\images (8).png" Condition="'$(Config)'=='Debug'">
-            <RemoteDir>TEffectsTest\</RemoteDir>
-            <RemoteName>images (8).png</RemoteName>
-            <DeployClass>ProjectFile</DeployClass>
-            <Operation>0</Operation>
-            <LocalCommand/>
-            <RemoteCommand/>
-            <Overwrite>True</Overwrite>
-        </DeployFile>
         <DeployFile Include="Win32\Debug\TEffectsTest.exe" Condition="'$(Config)'=='Debug'">
             <RemoteDir>TEffectsTest\</RemoteDir>
             <RemoteName>TEffectsTest.exe</RemoteName>
@@ -47,15 +20,6 @@
             <Overwrite>True</Overwrite>
             <Required>True</Required>
         </DeployFile>
-        <DeployFile Include="Images\images (10).png" Condition="'$(Config)'=='Debug'">
-            <RemoteDir>TEffectsTest\</RemoteDir>
-            <RemoteName>images (10).png</RemoteName>
-            <DeployClass>ProjectFile</DeployClass>
-            <Operation>0</Operation>
-            <LocalCommand/>
-            <RemoteCommand/>
-            <Overwrite>True</Overwrite>
-        </DeployFile>
         <DeployFile Include="Win32\Release\TEffectsTest.exe" Condition="'$(Config)'=='Release'">
             <RemoteDir>TEffectsTest\</RemoteDir>
             <RemoteName>TEffectsTest.exe</RemoteName>
@@ -65,60 +29,6 @@
             <RemoteCommand/>
             <Overwrite>True</Overwrite>
             <Required>True</Required>
-        </DeployFile>
-        <DeployFile Include="Images\images (10).png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>TEffectsTest\</RemoteDir>
-            <RemoteName>images (10).png</RemoteName>
-            <DeployClass>ProjectFile</DeployClass>
-            <Operation>0</Operation>
-            <LocalCommand/>
-            <RemoteCommand/>
-            <Overwrite>True</Overwrite>
-        </DeployFile>
-        <DeployFile Include="Images\images (8).png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>TEffectsTest\</RemoteDir>
-            <RemoteName>images (8).png</RemoteName>
-            <DeployClass>ProjectFile</DeployClass>
-            <Operation>0</Operation>
-            <LocalCommand/>
-            <RemoteCommand/>
-            <Overwrite>True</Overwrite>
-        </DeployFile>
-        <DeployFile Include="Images\images (6).png" Condition="'$(Config)'=='Debug'">
-            <RemoteDir>TEffectsTest\</RemoteDir>
-            <RemoteName>images (6).png</RemoteName>
-            <DeployClass>ProjectFile</DeployClass>
-            <Operation>0</Operation>
-            <LocalCommand/>
-            <RemoteCommand/>
-            <Overwrite>True</Overwrite>
-        </DeployFile>
-        <DeployFile Include="Images\images (5).png" Condition="'$(Config)'=='Debug'">
-            <RemoteDir>TEffectsTest\</RemoteDir>
-            <RemoteName>images (5).png</RemoteName>
-            <DeployClass>ProjectFile</DeployClass>
-            <Operation>0</Operation>
-            <LocalCommand/>
-            <RemoteCommand/>
-            <Overwrite>True</Overwrite>
-        </DeployFile>
-        <DeployFile Include="Images\images (5).png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>TEffectsTest\</RemoteDir>
-            <RemoteName>images (5).png</RemoteName>
-            <DeployClass>ProjectFile</DeployClass>
-            <Operation>0</Operation>
-            <LocalCommand/>
-            <RemoteCommand/>
-            <Overwrite>True</Overwrite>
-        </DeployFile>
-        <DeployFile Include="Images\images (6).png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>TEffectsTest\</RemoteDir>
-            <RemoteName>images (6).png</RemoteName>
-            <DeployClass>ProjectFile</DeployClass>
-            <Operation>0</Operation>
-            <LocalCommand/>
-            <RemoteCommand/>
-            <Overwrite>True</Overwrite>
         </DeployFile>
     </ItemGroup>
     <ItemGroup Condition="'$(Platform)'=='Android64'"/>
@@ -313,15 +223,6 @@
             <RemoteCommand/>
             <Overwrite>True</Overwrite>
         </DeployFile>
-        <DeployFile Include="Images\images (10).png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>TEffectsTest\assets\internal\</RemoteDir>
-            <RemoteName>images (10).png</RemoteName>
-            <DeployClass>ProjectFile</DeployClass>
-            <Operation>0</Operation>
-            <LocalCommand/>
-            <RemoteCommand/>
-            <Overwrite>True</Overwrite>
-        </DeployFile>
         <DeployFile Include="$(BDS)\bin\Artwork\Android\FM_LauncherIcon_96x96.png" Condition="'$(Config)'=='Release'">
             <RemoteDir>TEffectsTest\res\drawable-xhdpi\</RemoteDir>
             <RemoteName>ic_launcher.png</RemoteName>
@@ -358,47 +259,11 @@
             <RemoteCommand/>
             <Overwrite>True</Overwrite>
         </DeployFile>
-        <DeployFile Include="Images\images (5).png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>TEffectsTest\assets\internal\</RemoteDir>
-            <RemoteName>images (5).png</RemoteName>
-            <DeployClass>ProjectFile</DeployClass>
-            <Operation>0</Operation>
-            <LocalCommand/>
-            <RemoteCommand/>
-            <Overwrite>True</Overwrite>
-        </DeployFile>
-        <DeployFile Include="Images\images (6).png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>TEffectsTest\assets\internal\</RemoteDir>
-            <RemoteName>images (6).png</RemoteName>
-            <DeployClass>ProjectFile</DeployClass>
-            <Operation>0</Operation>
-            <LocalCommand/>
-            <RemoteCommand/>
-            <Overwrite>True</Overwrite>
-        </DeployFile>
-        <DeployFile Include="Images\images (8).png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>TEffectsTest\assets\internal\</RemoteDir>
-            <RemoteName>images (8).png</RemoteName>
-            <DeployClass>ProjectFile</DeployClass>
-            <Operation>0</Operation>
-            <LocalCommand/>
-            <RemoteCommand/>
-            <Overwrite>True</Overwrite>
-        </DeployFile>
         <DeployFile Include="$(BDS)\bin\Artwork\Android\FM_NotificationIcon_96x96.png" Condition="'$(Config)'=='Release'">
             <RemoteDir>TEffectsTest\res\drawable-xxxhdpi\</RemoteDir>
             <RemoteName>ic_notification.png</RemoteName>
             <DeployClass>Android_NotificationIcon96</DeployClass>
             <Operation>1</Operation>
-            <LocalCommand/>
-            <RemoteCommand/>
-            <Overwrite>True</Overwrite>
-        </DeployFile>
-        <DeployFile Include="Images\images (11).png" Condition="'$(Config)'=='Release'">
-            <RemoteDir>TEffectsTest\assets\internal\</RemoteDir>
-            <RemoteName>images (11).png</RemoteName>
-            <DeployClass>ProjectFile</DeployClass>
-            <Operation>0</Operation>
             <LocalCommand/>
             <RemoteCommand/>
             <Overwrite>True</Overwrite>

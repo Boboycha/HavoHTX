@@ -283,26 +283,6 @@
             <Form>frmMain</Form>
             <FormType>fmx</FormType>
         </DCCReference>
-        <RcItem Include="Images\images (10).png">
-            <ResourceType>RCDATA</ResourceType>
-            <ResourceId>Snowflake_4</ResourceId>
-        </RcItem>
-        <RcItem Include="Images\images (11).png">
-            <ResourceType>RCDATA</ResourceType>
-            <ResourceId>Snowflake_5</ResourceId>
-        </RcItem>
-        <RcItem Include="Images\images (5).png">
-            <ResourceType>RCDATA</ResourceType>
-            <ResourceId>Snowflake_1</ResourceId>
-        </RcItem>
-        <RcItem Include="Images\images (6).png">
-            <ResourceType>RCDATA</ResourceType>
-            <ResourceId>Snowflake_2</ResourceId>
-        </RcItem>
-        <RcItem Include="Images\images (8).png">
-            <ResourceType>RCDATA</ResourceType>
-            <ResourceId>Snowflake_3</ResourceId>
-        </RcItem>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>
@@ -435,21 +415,6 @@
                 <DeployFile LocalName="Android\Release\strings.xml" Configuration="Release" Class="Android_Strings"/>
                 <DeployFile LocalName="Android\Release\styles-v21.xml" Configuration="Release" Class="AndroidSplashStylesV21"/>
                 <DeployFile LocalName="Android\Release\styles.xml" Configuration="Release" Class="AndroidSplashStyles"/>
-                <DeployFile LocalName="Images\images (10).png" Configuration="Debug" Class="ProjectFile"/>
-                <DeployFile LocalName="Images\images (10).png" Configuration="Release" Class="ProjectFile"/>
-                <DeployFile LocalName="Images\images (10).png" Configuration="Release" Class="ProjectFile"/>
-                <DeployFile LocalName="Images\images (11).png" Configuration="Debug" Class="ProjectFile"/>
-                <DeployFile LocalName="Images\images (11).png" Configuration="Release" Class="ProjectFile"/>
-                <DeployFile LocalName="Images\images (11).png" Configuration="Release" Class="ProjectFile"/>
-                <DeployFile LocalName="Images\images (5).png" Configuration="Debug" Class="ProjectFile"/>
-                <DeployFile LocalName="Images\images (5).png" Configuration="Release" Class="ProjectFile"/>
-                <DeployFile LocalName="Images\images (5).png" Configuration="Release" Class="ProjectFile"/>
-                <DeployFile LocalName="Images\images (6).png" Configuration="Debug" Class="ProjectFile"/>
-                <DeployFile LocalName="Images\images (6).png" Configuration="Release" Class="ProjectFile"/>
-                <DeployFile LocalName="Images\images (6).png" Configuration="Release" Class="ProjectFile"/>
-                <DeployFile LocalName="Images\images (8).png" Configuration="Debug" Class="ProjectFile"/>
-                <DeployFile LocalName="Images\images (8).png" Configuration="Release" Class="ProjectFile"/>
-                <DeployFile LocalName="Images\images (8).png" Configuration="Release" Class="ProjectFile"/>
                 <DeployFile LocalName="Win32\Debug\TEffectsTest.exe" Configuration="Debug" Class="ProjectOutput"/>
                 <DeployFile LocalName="Win32\Release\TEffectsTest.exe" Configuration="Release" Class="ProjectOutput"/>
                 <DeployClass Name="AdditionalDebugSymbols">
