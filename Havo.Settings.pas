@@ -14,6 +14,7 @@ type
     Weather: TWeatherPreset; // оффлайн: выбранная погода
     Intensity: Integer;      // %, 0..100: общий множитель силы погоды
     Demo: Boolean;           // оффлайн: погоды сменяются по кругу
+    Overlays: TWeatherOverlays; // смог и сияние поверх погоды
     ShowAqi: Boolean;        // индикатор ИКВ в углу
     MaxFps: Integer;         // 15, 20 или 30
     MouseClear: Boolean;     // этап 3
@@ -44,6 +45,7 @@ begin
   Result.Weather := wpSnow;
   Result.Intensity := 100;
   Result.Demo := False;
+  Result.Overlays := [];
   Result.ShowAqi := False;
   Result.MaxFps := 30;
   Result.MouseClear := False;
@@ -73,6 +75,11 @@ begin
       Ord(Low(TWeatherPreset)), Ord(High(TWeatherPreset))));
     Intensity := EnsureRange(Ini.ReadInteger(SectionWeather, 'Intensity', Intensity), 0, 100);
     Demo := Ini.ReadBool(SectionWeather, 'Demo', Demo);
+    Overlays := [];
+    if Ini.ReadBool(SectionWeather, 'Smog', False) then
+      Include(Overlays, woSmog);
+    if Ini.ReadBool(SectionWeather, 'Aurora', False) then
+      Include(Overlays, woAurora);
     ShowAqi := Ini.ReadBool(SectionWeather, 'ShowAqi', ShowAqi);
     MaxFps := EnsureRange(Ini.ReadInteger(SectionApp, 'MaxFps', MaxFps), FpsChoices[0], FpsChoices[High(FpsChoices)]);
     MouseClear := Ini.ReadBool(SectionApp, 'MouseClear', MouseClear);
@@ -95,6 +102,8 @@ begin
     Ini.WriteInteger(SectionWeather, 'Preset', Ord(Weather));
     Ini.WriteInteger(SectionWeather, 'Intensity', Intensity);
     Ini.WriteBool(SectionWeather, 'Demo', Demo);
+    Ini.WriteBool(SectionWeather, 'Smog', woSmog in Overlays);
+    Ini.WriteBool(SectionWeather, 'Aurora', woAurora in Overlays);
     Ini.WriteBool(SectionWeather, 'ShowAqi', ShowAqi);
     Ini.WriteInteger(SectionApp, 'MaxFps', MaxFps);
     Ini.WriteBool(SectionApp, 'MouseClear', MouseClear);

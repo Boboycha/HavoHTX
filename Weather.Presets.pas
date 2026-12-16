@@ -15,6 +15,10 @@ type
     wpAurora, wpHeat, wpDust, wpSmog, wpRain, wpStorm, wpHail, wpSleet);
 
   /// Слои, которыми управляют погоды; новый эффект — новый вид здесь
+  /// Добавки поверх любой погоды: смог и сияние бывают и в снег, и в дождь
+  TWeatherOverlay = (woSmog, woAurora);
+  TWeatherOverlays = set of TWeatherOverlay;
+
   TLayerKind = (lkSnow, lkHaze, lkDust, lkSun, lkVignette, lkSweat, lkSmog, lkParticles,
     lkRain, lkLightning, lkHail, lkFog, lkClouds, lkFrost, lkAurora);
 

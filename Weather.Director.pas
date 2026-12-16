@@ -20,6 +20,7 @@ type
     FMode: TWeatherMode;
     FPreset: TWeatherPreset;
     FIntensity: Single;
+    FOverlays: TWeatherOverlays;
     FDemo: Boolean;
     FDemoTimer: Single;
     FOnChange: TProc;
@@ -33,6 +34,8 @@ type
     procedure SetPreset(const APreset: TWeatherPreset; const AFadeSeconds: Single = 3);
     /// Общий множитель силы погоды из настроек, 0..1
     procedure SetIntensity(const AValue: Single; const AFadeSeconds: Single = 1);
+    /// Смог и сияние поверх выбранной погоды
+    procedure SetOverlays(const AValue: TWeatherOverlays; const AFadeSeconds: Single = 3);
     /// Онлайн: погода и ветер по отчёту провайдера (этап 6)
     procedure ApplyReport(const AReport: TWeatherReport);
     /// Раз в кадр, кроме паузы: ведёт демо
@@ -42,6 +45,7 @@ type
     property Mode: TWeatherMode read FMode write FMode;
     property Preset: TWeatherPreset read FPreset;
     property Demo: Boolean read FDemo write SetDemo;
+    property Overlays: TWeatherOverlays read FOverlays;
     /// Погода сменилась сама (демо, онлайн): обновить трей и настройки
     property OnChange: TProc read FOnChange write FOnChange;
   end;
@@ -64,6 +68,15 @@ var
   Params: TPresetParams;
 begin
   Params := PresetParams(FPreset);
+  // Добавки не ослабляют погоду: берётся большее из двух
+  if woSmog in FOverlays then
+  begin
+    Params.Layers[lkSmog] := Max(Params.Layers[lkSmog], 1);
+    Params.Layers[lkParticles] := Max(Params.Layers[lkParticles], 0.8);
+    Params.Aqi := Max(Params.Aqi, 185);
+  end;
+  if woAurora in FOverlays then
+    Params.Layers[lkAurora] := Max(Params.Layers[lkAurora], 1);
   for var Kind := Low(TLayerKind) to High(TLayerKind) do
     if FLayers[Kind] <> nil then
       FLayers[Kind].FadeTo(Params.Layers[Kind] * FIntensity, AFadeSeconds);
@@ -94,6 +107,12 @@ end;
 procedure TWeatherDirector.SetIntensity(const AValue, AFadeSeconds: Single);
 begin
   FIntensity := EnsureRange(AValue, 0, 1);
+  Apply(AFadeSeconds);
+end;
+
+procedure TWeatherDirector.SetOverlays(const AValue: TWeatherOverlays; const AFadeSeconds: Single);
+begin
+  FOverlays := AValue;
   Apply(AFadeSeconds);
 end;
 

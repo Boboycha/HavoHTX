@@ -18,6 +18,7 @@ type
     FOffline, FOnline: TRadioButton;
     FWeather: TComboBox;
     FDemo: TCheckBox;
+    FSmog, FAurora: TCheckBox;
     FShowAqi: TCheckBox;
     FIntensity: TTrackBar;
     FIntensityText: TLabel;
@@ -140,6 +141,8 @@ begin
     FWeather.Items.Add(PresetNames[Preset]);
   FWeather.OnChange := ControlChanged;
   FTop := FTop + RowH + 4;
+  FSmog := AddCheck('Плюс смог');
+  FAurora := AddCheck('Плюс северное сияние');
   FDemo := AddCheck(Format('Демо: погода меняется каждые %d с', [Round(TWeatherDirector.DemoPeriod)]));
   AddLabel('Сила погоды');
   FIntensity := AddTrack(100);
@@ -193,6 +196,8 @@ begin
     FOnline.IsChecked := FSettings.Mode = wmOnline;
     FWeather.ItemIndex := Ord(FSettings.Weather);
     FDemo.IsChecked := FSettings.Demo;
+    FSmog.IsChecked := woSmog in FSettings.Overlays;
+    FAurora.IsChecked := woAurora in FSettings.Overlays;
     FShowAqi.IsChecked := FSettings.ShowAqi;
     FIntensity.Value := FSettings.Intensity;
     FIntensityText.Text := Format('%d%%', [FSettings.Intensity]);
@@ -220,6 +225,11 @@ begin
   if FWeather.ItemIndex >= 0 then
     FSettings.Weather := TWeatherPreset(FWeather.ItemIndex);
   FSettings.Demo := FDemo.IsChecked;
+  FSettings.Overlays := [];
+  if FSmog.IsChecked then
+    Include(FSettings.Overlays, woSmog);
+  if FAurora.IsChecked then
+    Include(FSettings.Overlays, woAurora);
   FSettings.ShowAqi := FShowAqi.IsChecked;
   FSettings.Intensity := Round(FIntensity.Value);
   FIntensityText.Text := Format('%d%%', [FSettings.Intensity]);

@@ -267,6 +267,8 @@ begin
     FDirector.SetIntensity(FSettings.Intensity / 100, AFadeSeconds);
   if AInitial or (FSettings.Weather <> Old.Weather) then
     FDirector.SetPreset(FSettings.Weather, AFadeSeconds);
+  if AInitial or (FSettings.Overlays <> Old.Overlays) then
+    FDirector.SetOverlays(FSettings.Overlays, AFadeSeconds);
   if AInitial or (FSettings.ShowAqi <> Old.ShowAqi) then
     FAqiBadge.FadeTo(IfThen(FSettings.ShowAqi, 1, 0), AFadeSeconds);
   FSound.Volume := FSettings.Volume / 100;
