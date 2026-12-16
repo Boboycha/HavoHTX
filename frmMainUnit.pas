@@ -54,6 +54,7 @@ type
     procedure DisplayTick(const ATime, ADeltaTime: Double);
     procedure ApplyFrameRate;
     procedure UpdateSound;
+    procedure SetMode(const AMode: TWeatherMode);
     procedure UpdateOnline(const AFadeSeconds: Single);
     procedure ReportReceived(const AReport: TWeatherReport);
     procedure ApplySettings(const ASettings: TSettings; const AFadeSeconds: Single;
@@ -209,7 +210,8 @@ begin
         FDirector.Demo := FSettings.Demo;
         SettingsChangedOutside;
       end;
-    tcAddFlake:   FSnow.AddFlake;
+    tcOffline, tcOnline:
+      SetMode(TWeatherMode(Ord(ACommand = tcOnline)));
     tcClearDrift: FScene.Cover.Clear;
     tcExit:       Close;
   end;
@@ -322,6 +324,11 @@ begin
     Exit;
   FTray.WeatherIndex := Ord(FDirector.Preset);
   FTray.Demo := FDirector.Demo;
+  FTray.Online := FSettings.Mode = wmOnline;
+  if FTray.Online then
+    FTray.Info := FReportText
+  else
+    FTray.Info := '';
   {$ENDIF}
 end;
 
@@ -396,17 +403,35 @@ begin
   if (FSettings.Mode <> wmOnline) or not FSettings.HasPlace then
     Exit;                  // ответ пришёл после перехода в оффлайн
   SaveReportCache(AReport, FSettings.Latitude, FSettings.Longitude);
-  FDirector.ApplyReport(AReport);
   FReportText := FSettings.City + ': ' + TemperatureText(AReport.Temperature) + ', ' +
     WeatherCodeText(AReport.WeatherCode);
   if AReport.Aqi >= 0 then
     FReportText := FReportText + ', ИКВ ' + IntToStr(AReport.Aqi);
+  FDirector.ApplyReport(AReport);   // через OnChange обновит и меню трея
   {$IFDEF MSWINDOWS}
   if FTray <> nil then
     FTray.SetHint('HavoHTX — ' + FReportText);
   if FSettingsForm <> nil then
     FSettingsForm.ShowReport(FReportText + FormatDateTime(' (hh:nn)', AReport.Time));
   {$ENDIF}
+end;
+
+procedure TfrmMain.SetMode(const AMode: TWeatherMode);
+var
+  Settings: TSettings;
+begin
+  // Онлайн без города бессмыслен: сначала выбрать город в настройках
+  if (AMode = wmOnline) and not FSettings.HasPlace then
+  begin
+    {$IFDEF MSWINDOWS}
+    ShowSettingsForm;
+    {$ENDIF}
+    Exit;
+  end;
+  Settings := FSettings;
+  Settings.Mode := AMode;
+  ApplySettings(Settings, 3);
+  SettingsChangedOutside;
 end;
 
 procedure TfrmMain.UpdateSound;

@@ -11,7 +11,7 @@ uses
   Winapi.Windows, Winapi.Messages, Winapi.ShellAPI, System.Classes, System.SysUtils;
 
 type
-  TTrayCommand = (tcSettings, tcDemo, tcAddFlake, tcClearDrift, tcPause, tcExit);
+  TTrayCommand = (tcSettings, tcDemo, tcClearDrift, tcPause, tcOffline, tcOnline, tcExit);
 
   TSnowTray = class
   private const
@@ -27,6 +27,8 @@ type
     FWeatherNames: TArray<string>;
     FWeatherIndex: Integer;
     FOnWeather: TProc<Integer>;
+    FOnline: Boolean;
+    FInfo: string;
     procedure WndProc(var AMsg: TMessage);
     procedure ShowMenu;
   public
@@ -41,6 +43,9 @@ type
     property WeatherNames: TArray<string> read FWeatherNames write FWeatherNames;
     property WeatherIndex: Integer read FWeatherIndex write FWeatherIndex;
     property OnWeather: TProc<Integer> read FOnWeather write FOnWeather;
+    /// Режим для переключателя; строка с погодой сверху меню (пусто — нет)
+    property Online: Boolean read FOnline write FOnline;
+    property Info: string read FInfo write FInfo;
   end;
 
 {$ENDIF MSWINDOWS}
@@ -50,7 +55,7 @@ implementation
 {$IFDEF MSWINDOWS}
 
 const
-  MenuIds: array[TTrayCommand] of UINT = (1, 2, 3, 4, 5, 6);
+  MenuIds: array[TTrayCommand] of UINT = (1, 2, 3, 4, 5, 6, 7);  // tcOffline и tcOnline — подряд: радио
   WeatherIdBase = 100;
 
 { TSnowTray }
@@ -95,18 +100,29 @@ end;
 procedure TSnowTray.ShowMenu;
 const
   Checked: array[Boolean] of UINT = (MF_UNCHECKED, MF_CHECKED);
+  Grayed: array[Boolean] of UINT = (0, MF_GRAYED);
 var
-  Menu, WeatherMenu, DemoMenu: HMENU;
+  Menu, WeatherMenu: HMENU;
   Pos: TPoint;
   Id: UINT;
 begin
   Menu := CreatePopupMenu;
   try
-    AppendMenu(Menu, MF_STRING, MenuIds[tcSettings], 'Настройки…');
-    SetMenuDefaultItem(Menu, MenuIds[tcSettings], 0);
+    // Сверху — что сейчас за окном (только онлайн); строка не нажимается
+    if FInfo <> '' then
+    begin
+      AppendMenu(Menu, MF_STRING or MF_GRAYED, 0, PChar(FInfo));
+      AppendMenu(Menu, MF_SEPARATOR, 0, nil);
+    end;
+
+    // Режим — переключатель из двух пунктов
+    AppendMenu(Menu, MF_STRING, MenuIds[tcOffline], 'Оффлайн — погоду выбираю сам');
+    AppendMenu(Menu, MF_STRING, MenuIds[tcOnline], 'Онлайн — по реальной погоде');
+    CheckMenuRadioItem(Menu, MenuIds[tcOffline], MenuIds[tcOnline],
+      MenuIds[TTrayCommand(Ord(tcOffline) + Ord(FOnline))], MF_BYCOMMAND);
     AppendMenu(Menu, MF_SEPARATOR, 0, nil);
 
-    // Погода — переключатель; подменю уничтожаются вместе с Menu
+    // Погода: выбор вручную переводит в оффлайн; подменю уничтожается вместе с Menu
     WeatherMenu := CreatePopupMenu;
     for var I := 0 to High(FWeatherNames) do
       AppendMenu(WeatherMenu, MF_STRING, WeatherIdBase + UINT(I), PChar(FWeatherNames[I]));
@@ -114,15 +130,15 @@ begin
       CheckMenuRadioItem(WeatherMenu, WeatherIdBase, WeatherIdBase + UINT(High(FWeatherNames)),
         WeatherIdBase + UINT(FWeatherIndex), MF_BYCOMMAND);
     AppendMenu(Menu, MF_POPUP, UINT_PTR(WeatherMenu), 'Погода');
-
-    DemoMenu := CreatePopupMenu;
-    AppendMenu(DemoMenu, MF_STRING or Checked[FDemo], MenuIds[tcDemo], 'Смена погоды по кругу');
-    AppendMenu(DemoMenu, MF_SEPARATOR, 0, nil);
-    AppendMenu(DemoMenu, MF_STRING, MenuIds[tcAddFlake], 'Добавить снежинку');
-    AppendMenu(DemoMenu, MF_STRING, MenuIds[tcClearDrift], 'Растопить сугроб');
-    AppendMenu(Menu, MF_POPUP, UINT_PTR(DemoMenu), 'Демо');
+    // Демо — только в оффлайне: в онлайне погоду задаёт прогноз
+    AppendMenu(Menu, MF_STRING or Checked[FDemo] or Grayed[FOnline], MenuIds[tcDemo],
+      'Менять погоду по кругу');
+    AppendMenu(Menu, MF_STRING, MenuIds[tcClearDrift], 'Растопить сугроб');
+    AppendMenu(Menu, MF_SEPARATOR, 0, nil);
 
     AppendMenu(Menu, MF_STRING or Checked[FPaused], MenuIds[tcPause], 'Пауза');
+    AppendMenu(Menu, MF_STRING, MenuIds[tcSettings], 'Настройки…');
+    SetMenuDefaultItem(Menu, MenuIds[tcSettings], 0);
     AppendMenu(Menu, MF_SEPARATOR, 0, nil);
     AppendMenu(Menu, MF_STRING, MenuIds[tcExit], 'Выход');
 
