@@ -6,8 +6,9 @@ uses
   System.SysUtils, System.Types, System.UITypes, System.Classes, System.Diagnostics,
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Skia, System.Skia,
   FMX.DisplayLink, Weather.Presets, Weather.Scene, Snowfall.Engine, Weather.Director, Weather.Heat, Weather.Air, Weather.Rain, Weather.Sky, Weather.Sound, Weather.Online,
-  Havo.Settings
-  {$IFDEF MSWINDOWS}, Snowfall.Tray, Snowfall.Power, Havo.SettingsForm{$ENDIF};
+  Havo.Settings, Havo.SettingsForm
+  {$IF Defined(MACOS) and not Defined(IOS)}, Havo.MacMenu{$ENDIF}
+  {$IFDEF MSWINDOWS}, Snowfall.Tray, Snowfall.Power{$ENDIF};
 
 type
   TfrmMain = class(TForm)
@@ -41,16 +42,20 @@ type
     FSettings: TSettings;
     FDisplayLink: IFMXDisplayLinkService;
     FPowerTimer: Double;
+    FSettingsForm: TSettingsForm;
+    {$IF Defined(MACOS) and not Defined(IOS)}
+    FMacMenu: THavoMacMenu;
+    procedure MacCommand(ATag: Integer);
+    {$ENDIF}
     {$IFDEF MSWINDOWS}
     FTray: TSnowTray;
     FPower: TPowerWatcher;
-    FSettingsForm: TSettingsForm;
     FAway: Boolean;
     procedure MakeClickThrough;
     procedure TrayCommand(ACommand: TTrayCommand);
     procedure PowerChanged(Sender: TObject);
-    procedure ShowSettingsForm;
     {$ENDIF}
+    procedure ShowSettingsForm;
     procedure DisplayTick(const ATime, ADeltaTime: Double);
     procedure ApplyFrameRate;
     procedure UpdateSound;
@@ -79,11 +84,20 @@ uses
   {$IFDEF MSWINDOWS}
   Winapi.Windows, FMX.Platform.Win, Snowfall.Taskbar,
   {$ENDIF}
+  {$IF Defined(MACOS) and not Defined(IOS)}
+  FMX.Platform.Mac, Macapi.AppKit,
+  {$ENDIF}
   FMX.Platform, System.Math;
 
 procedure TfrmMain.FormCreate(Sender: TObject);
 begin
+  {$IF Defined(MACOS) and not Defined(IOS)}
+  // Keep the overlay in the desktop Space instead of entering native full screen.
+  Position := TFormPosition.Designed;
+  SetBounds(0, 0, Round(Screen.Width), Round(Screen.Height));
+  {$ELSE}
   FullScreen := True;
+  {$ENDIF}
   Randomize;
   FScene := TWeatherScene.Create;
   FDirector := TWeatherDirector.Create(FScene);
@@ -149,6 +163,10 @@ begin
   if FindCmdLineSwitch('settings') then
     TThread.ForceQueue(nil, ShowSettingsForm);
   {$ENDIF}
+  {$IF Defined(MACOS) and not Defined(IOS)}
+  FMacMenu := THavoMacMenu.Create(MacCommand);
+  SyncTray;
+  {$ENDIF}
   ApplyFrameRate;
 
   // Отдельный такт от того же источника кадров: идёт и когда окно скрыто
@@ -170,6 +188,9 @@ begin
   FPower.Free;
   FTray.Free;
   {$ENDIF}
+  {$IF Defined(MACOS) and not Defined(IOS)}
+  FreeAndNil(FMacMenu);
+  {$ENDIF}
   FDirector.Free;
   FScene.Free;
 end;
@@ -179,6 +200,12 @@ begin
   inherited;
   {$IFDEF MSWINDOWS}
   MakeClickThrough;
+  {$ENDIF}
+  {$IF Defined(MACOS) and not Defined(IOS)}
+  var Overlay := WindowHandleToPlatform(Handle).Wnd;
+  Overlay.setIgnoresMouseEvents(True);
+  Overlay.setCollectionBehavior(NSWindowCollectionBehaviorCanJoinAllSpaces or
+    NSWindowCollectionBehaviorFullScreenAuxiliary);
   {$ENDIF}
 end;
 
@@ -230,6 +257,42 @@ begin
   end;
 end;
 
+{$ENDIF}
+
+{$IF Defined(MACOS) and not Defined(IOS)}
+procedure TfrmMain.MacCommand(ATag: Integer);
+begin
+  case ATag of
+    cmdPause:
+      begin
+        FPaused := not FPaused;
+        UpdateSound;
+      end;
+    cmdSettings:
+      begin
+        TNSApplication.Wrap(TNSApplication.OCClass.sharedApplication).activateIgnoringOtherApps(True);
+        ShowSettingsForm;
+      end;
+    cmdClear: FScene.Cover.Clear;
+    cmdExit: TThread.ForceQueue(nil, procedure begin Application.Terminate; end);
+    cmdDemo, 0..Ord(High(TWeatherPreset)):
+      begin
+        var Settings := FSettings;
+        Settings.Mode := wmOffline;
+        Settings.Demo := (ATag = cmdDemo) and not FDirector.Demo;
+        if ATag >= 0 then
+          Settings.Weather := TWeatherPreset(ATag);
+        FPaused := False;
+        ApplySettings(Settings, 1);
+        if (ATag >= 0) and (FDirector.Preset <> Settings.Weather) then
+          FDirector.SetPreset(Settings.Weather, 1);
+        SettingsChangedOutside;
+      end;
+  end;
+  SyncTray;
+end;
+{$ENDIF}
+
 procedure TfrmMain.ShowSettingsForm;
 begin
   if FSettingsForm = nil then
@@ -246,6 +309,7 @@ begin
   FSettingsForm.Activate;
 end;
 
+{$IFDEF MSWINDOWS}
 procedure TfrmMain.PowerChanged(Sender: TObject);
 var
   Away: Boolean;
@@ -326,14 +390,16 @@ end;
 procedure TfrmMain.SettingsChangedOutside;
 begin
   FSettings.Save;
-  {$IFDEF MSWINDOWS}
   if FSettingsForm <> nil then
     FSettingsForm.Refresh(FSettings);
-  {$ENDIF}
 end;
 
 procedure TfrmMain.SyncTray;
 begin
+  {$IF Defined(MACOS) and not Defined(IOS)}
+  if FMacMenu <> nil then
+    FMacMenu.Sync(FDirector.Preset, FPaused, FDirector.Demo, FSettings.Mode = wmOnline);
+  {$ENDIF}
   {$IFDEF MSWINDOWS}
   if FTray = nil then
     Exit;
@@ -426,9 +492,9 @@ begin
   {$IFDEF MSWINDOWS}
   if FTray <> nil then
     FTray.SetHint('HavoHTX — ' + FReportText);
+  {$ENDIF}
   if FSettingsForm <> nil then
     FSettingsForm.ShowReport(FReportText + FormatDateTime(' (hh:nn)', AReport.Time));
-  {$ENDIF}
 end;
 
 procedure TfrmMain.SetMode(const AMode: TWeatherMode);
