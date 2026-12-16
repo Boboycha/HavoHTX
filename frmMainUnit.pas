@@ -257,14 +257,16 @@ begin
     FAway := Away;
     UpdateSound;
     // Скрыть, а не просто остановить: окно поверх всего не должно лежать
-    // на игре или презентации. Показ без активации — фокус не отнимаем
+    // на игре или презентации. Показ без активации — фокус не отнимаем.
+    // SW_SHOWNA, а не SW_SHOWNOACTIVATE: та восстанавливает развёрнутое окно
+    // (FullScreen в FMX — это wsMaximized) до размера из дизайнера
     FSnowBox.Animation.Enabled := not Away;
     Wnd := FormToHWND(Self);
     if Wnd <> 0 then
       if Away then
         ShowWindow(Wnd, SW_HIDE)
       else
-        ShowWindow(Wnd, SW_SHOWNOACTIVATE);
+        ShowWindow(Wnd, SW_SHOWNA);
   end;
   ApplyFrameRate;
 end;
