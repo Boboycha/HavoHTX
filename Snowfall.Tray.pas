@@ -33,6 +33,8 @@ type
     constructor Create(const AHint: string);
     destructor Destroy; override;
     property Paused: Boolean read FPaused write FPaused;
+    /// Подсказка над значком (до 127 символов)
+    procedure SetHint(const AHint: string);
     property OnCommand: TProc<TTrayCommand> read FOnCommand write FOnCommand;
     property Demo: Boolean read FDemo write FDemo;
     /// Подменю «Погода»: названия, отмеченная, выбор пользователя
@@ -71,6 +73,14 @@ begin
   FData.hIcon := FIcon;
   StrPLCopy(FData.szTip, AHint, Length(FData.szTip) - 1);
   Shell_NotifyIcon(NIM_ADD, @FData);
+end;
+
+procedure TSnowTray.SetHint(const AHint: string);
+begin
+  StrPLCopy(FData.szTip, AHint, Length(FData.szTip) - 1);
+  FData.uFlags := NIF_TIP;
+  Shell_NotifyIcon(NIM_MODIFY, @FData);
+  FData.uFlags := NIF_ICON or NIF_MESSAGE or NIF_TIP;
 end;
 
 destructor TSnowTray.Destroy;

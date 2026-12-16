@@ -7,7 +7,7 @@ interface
 
 uses
   System.SysUtils, System.Classes, System.UITypes, FMX.Types, FMX.Forms, FMX.Controls,
-  FMX.StdCtrls, FMX.ListBox, Havo.Settings, Weather.Presets;
+  FMX.StdCtrls, FMX.ListBox, FMX.Edit, Havo.Settings, Weather.Presets, Weather.Online;
 
 type
   TSettingsForm = class(TForm)
@@ -27,7 +27,17 @@ type
     FRadius: TTrackBar;
     FSound: TCheckBox;
     FVolume: TTrackBar;
+    FCityEdit: TEdit;
+    FFind: TButton;
+    FCities: TComboBox;
+    FFound: TArray<TCity>;
+    FReport: TLabel;
+    FProvider: IWeatherProvider;
     FTop: Single;
+    procedure FindClick(Sender: TObject);
+    procedure ShowCities(const ACities: TArray<TCity>);
+    procedure CitySelected(Sender: TObject);
+    procedure UpdateEnabled;
     function AddLabel(const AText: string; const AHeader: Boolean = False): TLabel;
     function AddCheck(const AText: string): TCheckBox;
     function AddRadio(const AText: string): TRadioButton;
@@ -42,7 +52,11 @@ type
       const AOnChange: TProc<TSettings>);
     /// Погода сменилась не из окна (трей, демо): показать
     procedure Refresh(const ASettings: TSettings);
+    /// Строка с текущей онлайн-погодой
+    procedure ShowReport(const AText: string);
     property Settings: TSettings read FSettings;
+    /// Для поиска города; задаётся до показа
+    property Provider: IWeatherProvider read FProvider write FProvider;
   end;
 
 implementation
@@ -130,8 +144,28 @@ begin
 
   AddLabel('Режим', True);
   FOffline := AddRadio('Оффлайн — погоду выбираю сам');
-  FOnline := AddRadio('Онлайн — по реальной погоде (скоро)');
-  FOnline.Enabled := False;
+  FOnline := AddRadio('Онлайн — по реальной погоде (Open-Meteo)');
+
+  // Город: поиск по названию, место по IP не определяем
+  FCityEdit := TEdit.Create(Self);
+  FCityEdit.Parent := Self;
+  FCityEdit.SetBounds(Pad + 24, FTop, FormW - 2 * Pad - 24 - 96, RowH - 4);
+  FCityEdit.TextPrompt := 'Город';
+  FFind := TButton.Create(Self);
+  FFind.Parent := Self;
+  FFind.SetBounds(FormW - Pad - 88, FTop, 88, RowH - 4);
+  FFind.Text := 'Найти';
+  FFind.OnClick := FindClick;
+  FTop := FTop + RowH + 2;
+  FCities := TComboBox.Create(Self);
+  FCities.Parent := Self;
+  FCities.SetBounds(Pad + 24, FTop, FormW - 2 * Pad - 24, RowH - 4);
+  FCities.OnChange := CitySelected;
+  FCities.Visible := False;  // появляется с результатами поиска
+  FTop := FTop + RowH + 2;
+  FReport := AddLabel('');
+  FReport.Position.X := Pad + 24;
+  FReport.Width := FormW - 2 * Pad - 24;
 
   AddLabel('Погода', True);
   FWeather := TComboBox.Create(Self);
@@ -209,9 +243,97 @@ begin
     FRadius.Value := FSettings.MouseRadius;
     FSound.IsChecked := FSettings.Sound;
     FVolume.Value := FSettings.Volume;
+    FCityEdit.Text := FSettings.City;
+    if not FSettings.HasPlace then
+      FReport.Text := 'Найдите свой город';
+    UpdateEnabled;
   finally
     FLoading := False;
   end;
+end;
+
+procedure TSettingsForm.UpdateEnabled;
+begin
+  // В онлайне погоду выбирает прогноз: ручной выбор и демо не нужны
+  FWeather.Enabled := not FOnline.IsChecked;
+  FDemo.Enabled := not FOnline.IsChecked;
+end;
+
+procedure TSettingsForm.ShowReport(const AText: string);
+begin
+  FReport.Text := AText;
+end;
+
+procedure TSettingsForm.FindClick(Sender: TObject);
+var
+  Name: string;
+  Provider: IWeatherProvider;
+begin
+  Name := Trim(FCityEdit.Text);
+  if (Name = '') or (FProvider = nil) then
+    Exit;
+  FFind.Enabled := False;
+  FReport.Text := 'Поиск…';
+  Provider := FProvider;
+  // Сеть — не в потоке интерфейса: окно не должно замирать
+  TThread.CreateAnonymousThread(
+    procedure
+    var
+      Cities: TArray<TCity>;
+    begin
+      Cities := Provider.FindCities(Name);
+      TThread.Queue(nil,
+        procedure
+        begin
+          ShowCities(Cities);
+        end);
+    end).Start;
+end;
+
+procedure TSettingsForm.ShowCities(const ACities: TArray<TCity>);
+begin
+  FFind.Enabled := True;
+  FFound := ACities;
+  FLoading := True;
+  try
+    FCities.Items.Clear;
+    for var City in ACities do
+      FCities.Items.Add(City.Title);
+    FCities.Visible := Length(ACities) > 0;
+  finally
+    FLoading := False;
+  end;
+  if Length(ACities) = 0 then
+    FReport.Text := 'Не найдено (или нет сети)'
+  else
+  begin
+    FReport.Text := 'Выберите город из списка';
+    if Length(ACities) = 1 then
+      FCities.ItemIndex := 0;  // единственный — сразу
+  end;
+end;
+
+procedure TSettingsForm.CitySelected(Sender: TObject);
+var
+  City: TCity;
+begin
+  if FLoading or (FCities.ItemIndex < 0) or (FCities.ItemIndex > High(FFound)) then
+    Exit;
+  City := FFound[FCities.ItemIndex];
+  FSettings.City := City.Name;
+  FSettings.Latitude := City.Latitude;
+  FSettings.Longitude := City.Longitude;
+  FCityEdit.Text := City.Name;
+  FCities.Visible := False;
+  FReport.Text := 'Загрузка погоды…';
+  // Выбрал город — значит, хочет настоящую погоду
+  FLoading := True;
+  try
+    FOnline.IsChecked := True;
+  finally
+    FLoading := False;
+  end;
+  ControlChanged(Sender);
 end;
 
 procedure TSettingsForm.ControlChanged(Sender: TObject);
@@ -222,6 +344,7 @@ begin
     FSettings.Mode := wmOnline
   else
     FSettings.Mode := wmOffline;
+  UpdateEnabled;
   if FWeather.ItemIndex >= 0 then
     FSettings.Weather := TWeatherPreset(FWeather.ItemIndex);
   FSettings.Demo := FDemo.IsChecked;

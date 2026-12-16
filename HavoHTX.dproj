@@ -290,6 +290,7 @@
         <DCCReference Include="Havo.Audio.pas"/>
         <DCCReference Include="Havo.Audio.Wasapi.pas"/>
         <DCCReference Include="Weather.Sound.pas"/>
+        <DCCReference Include="Weather.Online.pas"/>
         <DCCReference Include="Snowfall.Taskbar.pas"/>
         <DCCReference Include="Snowfall.Tray.pas"/>
         <DCCReference Include="Snowfall.Power.pas"/>

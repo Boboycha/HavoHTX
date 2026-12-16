@@ -36,6 +36,9 @@ type
     WindSpeed: Single;     // км/ч
     Temperature: Single;   // °C
     Aqi: Integer;          // US AQI, -1 — нет данных
+    Pm25, Pm10, Dust: Single; // мкг/м³, -1 — нет данных (не NaN: сравнения с NaN в Delphi ненадёжны)
+    IsDay: Boolean;
+    Time: TDateTime;       // когда получен, местное время
   end;
 
 const
@@ -94,6 +97,7 @@ const
   StormWind = 40;          // км/ч: сильный снег при таком ветре — метель
   HotDay = 35;             // °C: ясный день жарче — жара
   FrostDay = -10;          // °C: ясный день холоднее — мороз
+  DustStorm = 150;         // мкг/м³ пыли: пыльная мгла
 begin
   case AReport.WeatherCode of
     71, 77, 85:            // слабый снег, снежные зёрна, слабый ливневый снег
@@ -105,9 +109,9 @@ begin
         Result := wpBlizzard
       else
         Result := wpSnow;
-    51..65, 80..82:        // морось, дождь, ливень
+    51..55, 61..65, 80..82: // морось, дождь, ливень
       Result := wpRain;
-    66, 67:                // ледяной дождь
+    56, 57, 66, 67:        // ледяная морось, ледяной дождь
       Result := wpSleet;
     95:                    // гроза
       Result := wpStorm;
@@ -116,7 +120,9 @@ begin
     45, 48:                // туман, изморозь
       Result := wpFog;
     0..3:                  // ясно или облачно
-      if AReport.Temperature >= HotDay then
+      if (AReport.Dust >= DustStorm) or (AReport.Pm10 >= DustStorm * 2) then
+        Result := wpDust
+      else if AReport.Temperature >= HotDay then
         Result := wpHeat
       else if AReport.Temperature <= FrostDay then
         Result := wpFrost

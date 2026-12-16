@@ -14,6 +14,7 @@ uses
   Weather.Rain in 'Weather.Rain.pas',
   Weather.Sky in 'Weather.Sky.pas',
   Weather.Sound in 'Weather.Sound.pas',
+  Weather.Online in 'Weather.Online.pas',
   Havo.Audio.Wasapi in 'Havo.Audio.Wasapi.pas',
   Havo.Audio in 'Havo.Audio.pas',
   Snowfall.Taskbar in 'Snowfall.Taskbar.pas',

@@ -5,7 +5,7 @@ interface
 uses
   System.SysUtils, System.Types, System.UITypes, System.Classes, System.Diagnostics,
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Skia, System.Skia,
-  FMX.DisplayLink, Weather.Presets, Weather.Scene, Snowfall.Engine, Weather.Director, Weather.Heat, Weather.Air, Weather.Rain, Weather.Sky, Weather.Sound,
+  FMX.DisplayLink, Weather.Presets, Weather.Scene, Snowfall.Engine, Weather.Director, Weather.Heat, Weather.Air, Weather.Rain, Weather.Sky, Weather.Sound, Weather.Online,
   Havo.Settings
   {$IFDEF MSWINDOWS}, Snowfall.Tray, Snowfall.Power, Havo.SettingsForm{$ENDIF};
 
@@ -29,6 +29,9 @@ type
     FSnow: TSnowfall;      // принадлежит сцене
     FDirector: TWeatherDirector;
     FSound: TWeatherSound;
+    FProvider: IWeatherProvider;
+    FUpdater: TWeatherUpdater;
+    FReportText: string;   // последняя онлайн-погода словами
     FAqiBadge: TAqiIndicator; // принадлежит сцене; включается настройкой, не погодой
     FSnowBox: TSkAnimatedPaintBox;
     FClock: TStopwatch;
@@ -51,6 +54,8 @@ type
     procedure DisplayTick(const ATime, ADeltaTime: Double);
     procedure ApplyFrameRate;
     procedure UpdateSound;
+    procedure UpdateOnline(const AFadeSeconds: Single);
+    procedure ReportReceived(const AReport: TWeatherReport);
     procedure ApplySettings(const ASettings: TSettings; const AFadeSeconds: Single;
       const AInitial: Boolean = False);
     procedure SettingsChangedOutside;
@@ -102,6 +107,12 @@ begin
   FAqiBadge := FScene.Add(TAqiIndicator.Create);
   FDirector.OnChange := SyncTray; // демо сменило погоду
   FSound := TWeatherSound.Create(FDirector, FScene);
+  FProvider := TOpenMeteoProvider.Create;
+  FUpdater := TWeatherUpdater.Create(FProvider,
+    procedure(AReport: TWeatherReport)
+    begin
+      ReportReceived(AReport);
+    end);
   FSettings.Load;
   ApplySettings(FSettings, 0, True);
 
@@ -122,8 +133,11 @@ begin
   FTray.OnWeather :=
     procedure(AIndex: Integer)
     begin
-      FSettings.Weather := TWeatherPreset(AIndex);
-      FDirector.SetPreset(FSettings.Weather);
+      // Погода выбрана руками — значит, оффлайн
+      var Settings := FSettings;
+      Settings.Weather := TWeatherPreset(AIndex);
+      Settings.Mode := wmOffline;
+      ApplySettings(Settings, 3);
       SettingsChangedOutside;
     end;
   SyncTray;
@@ -148,6 +162,7 @@ end;
 procedure TfrmMain.FormDestroy(Sender: TObject);
 begin
   FSound.Free;             // первым: звуковой поток читает слои сцены
+  FUpdater.Free;           // ждёт сетевой поток; его ответы в очереди отбрасываются
   if FDisplayLink <> nil then
     FDisplayLink.Unsubscribe(DisplayTick);
   {$IFDEF MSWINDOWS}
@@ -208,6 +223,9 @@ begin
       begin
         ApplySettings(ASettings, 1);
       end);
+  FSettingsForm.Provider := FProvider;
+  if FReportText <> '' then
+    FSettingsForm.ShowReport(FReportText);
   FSettingsForm.Show;
   FSettingsForm.BringToFront;
   FSettingsForm.Activate;
@@ -261,14 +279,25 @@ begin
   FSettings := ASettings;
   FDirector.Mode := FSettings.Mode;
   // Только то, что поменялось: движение ползунка не сбивает погоду демо
-  if AInitial or (FSettings.Demo <> Old.Demo) then
-    FDirector.Demo := FSettings.Demo;
+  // Демо — только в оффлайне: в онлайне погоду задаёт прогноз
+  if AInitial or (FSettings.Demo <> Old.Demo) or (FSettings.Mode <> Old.Mode) then
+    FDirector.Demo := FSettings.Demo and (FSettings.Mode = wmOffline);
   if AInitial or (FSettings.Intensity <> Old.Intensity) then
     FDirector.SetIntensity(FSettings.Intensity / 100, AFadeSeconds);
   if AInitial or (FSettings.Weather <> Old.Weather) then
     FDirector.SetPreset(FSettings.Weather, AFadeSeconds);
   if AInitial or (FSettings.Overlays <> Old.Overlays) then
     FDirector.SetOverlays(FSettings.Overlays, AFadeSeconds);
+  if AInitial or (FSettings.Mode <> Old.Mode) or (FSettings.City <> Old.City)
+    or (FSettings.Latitude <> Old.Latitude) or (FSettings.Longitude <> Old.Longitude) then
+  begin
+    if (FSettings.City <> Old.City) and not AInitial then
+      FDirector.ForgetReport;
+    // Назад в оффлайн — вернуть выбранную вручную погоду
+    if (FSettings.Mode = wmOffline) and (Old.Mode = wmOnline) and not AInitial then
+      FDirector.SetPreset(FSettings.Weather, AFadeSeconds);
+    UpdateOnline(AFadeSeconds);
+  end;
   if AInitial or (FSettings.ShowAqi <> Old.ShowAqi) then
     FAqiBadge.FadeTo(IfThen(FSettings.ShowAqi, 1, 0), AFadeSeconds);
   FSound.Volume := FSettings.Volume / 100;
@@ -324,6 +353,59 @@ begin
     FScene.SetGround(Ground)
   else
     FScene.SetGround(TRectF.Empty);
+  {$ENDIF}
+end;
+
+function TemperatureText(const ACelsius: Single): string;
+var
+  T: Integer;
+begin
+  T := Round(ACelsius);
+  if T > 0 then
+    Result := '+' + IntToStr(T) + '°'
+  else if T < 0 then
+    Result := '−' + IntToStr(-T) + '°'
+  else
+    Result := '0°';
+end;
+
+procedure TfrmMain.UpdateOnline(const AFadeSeconds: Single);
+var
+  Report: TWeatherReport;
+begin
+  if (FSettings.Mode = wmOnline) and FSettings.HasPlace then
+  begin
+    // Свежий кэш — погода настоящая сразу, не дожидаясь сети
+    if LoadReportCache(FSettings.Latitude, FSettings.Longitude, Report) then
+      ReportReceived(Report);
+    FUpdater.SetPlace(FSettings.Latitude, FSettings.Longitude);
+  end
+  else
+  begin
+    FUpdater.Clear;
+    FReportText := '';
+    {$IFDEF MSWINDOWS}
+    if FTray <> nil then
+      FTray.SetHint('HavoHTX');
+    {$ENDIF}
+  end;
+end;
+
+procedure TfrmMain.ReportReceived(const AReport: TWeatherReport);
+begin
+  if (FSettings.Mode <> wmOnline) or not FSettings.HasPlace then
+    Exit;                  // ответ пришёл после перехода в оффлайн
+  SaveReportCache(AReport, FSettings.Latitude, FSettings.Longitude);
+  FDirector.ApplyReport(AReport);
+  FReportText := FSettings.City + ': ' + TemperatureText(AReport.Temperature) + ', ' +
+    WeatherCodeText(AReport.WeatherCode);
+  if AReport.Aqi >= 0 then
+    FReportText := FReportText + ', ИКВ ' + IntToStr(AReport.Aqi);
+  {$IFDEF MSWINDOWS}
+  if FTray <> nil then
+    FTray.SetHint('HavoHTX — ' + FReportText);
+  if FSettingsForm <> nil then
+    FSettingsForm.ShowReport(FReportText + FormatDateTime(' (hh:nn)', AReport.Time));
   {$ENDIF}
 end;
 

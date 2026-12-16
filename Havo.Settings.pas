@@ -15,6 +15,8 @@ type
     Intensity: Integer;      // %, 0..100: общий множитель силы погоды
     Demo: Boolean;           // оффлайн: погоды сменяются по кругу
     Overlays: TWeatherOverlays; // смог и сияние поверх погоды
+    City: string;             // онлайн: название города
+    Latitude, Longitude: Double;
     ShowAqi: Boolean;        // индикатор ИКВ в углу
     MaxFps: Integer;         // 15, 20 или 30
     MouseClear: Boolean;     // этап 3
@@ -23,6 +25,8 @@ type
     Volume: Integer;         // 0..100, %
     class function Default: TSettings; static;
     class function FileName: string; static;
+    /// Город для онлайн-режима выбран
+    function HasPlace: Boolean;
     procedure Load;
     procedure Save;
   end;
@@ -46,12 +50,20 @@ begin
   Result.Intensity := 100;
   Result.Demo := False;
   Result.Overlays := [];
+  Result.City := '';
+  Result.Latitude := 0;
+  Result.Longitude := 0;
   Result.ShowAqi := False;
   Result.MaxFps := 30;
   Result.MouseClear := False;
   Result.MouseRadius := 120;
   Result.Sound := False;
   Result.Volume := 60;
+end;
+
+function TSettings.HasPlace: Boolean;
+begin
+  Result := City <> '';
 end;
 
 class function TSettings.FileName: string;
@@ -75,6 +87,9 @@ begin
       Ord(Low(TWeatherPreset)), Ord(High(TWeatherPreset))));
     Intensity := EnsureRange(Ini.ReadInteger(SectionWeather, 'Intensity', Intensity), 0, 100);
     Demo := Ini.ReadBool(SectionWeather, 'Demo', Demo);
+    City := Ini.ReadString(SectionWeather, 'City', City);
+    Latitude := StrToFloatDef(Ini.ReadString(SectionWeather, 'Latitude', ''), 0, TFormatSettings.Invariant);
+    Longitude := StrToFloatDef(Ini.ReadString(SectionWeather, 'Longitude', ''), 0, TFormatSettings.Invariant);
     Overlays := [];
     if Ini.ReadBool(SectionWeather, 'Smog', False) then
       Include(Overlays, woSmog);
@@ -102,6 +117,10 @@ begin
     Ini.WriteInteger(SectionWeather, 'Preset', Ord(Weather));
     Ini.WriteInteger(SectionWeather, 'Intensity', Intensity);
     Ini.WriteBool(SectionWeather, 'Demo', Demo);
+    Ini.WriteString(SectionWeather, 'City', City);
+    // Точка — всегда: запятая русской локали сломала бы файл на другой машине
+    Ini.WriteString(SectionWeather, 'Latitude', FloatToStr(Latitude, TFormatSettings.Invariant));
+    Ini.WriteString(SectionWeather, 'Longitude', FloatToStr(Longitude, TFormatSettings.Invariant));
     Ini.WriteBool(SectionWeather, 'Smog', woSmog in Overlays);
     Ini.WriteBool(SectionWeather, 'Aurora', woAurora in Overlays);
     Ini.WriteBool(SectionWeather, 'ShowAqi', ShowAqi);
