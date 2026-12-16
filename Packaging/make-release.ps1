@@ -15,12 +15,13 @@ $zip = Join-Path $dist "$name.zip"
 & cmd /c "call `"$Studio\bin\rsvars.bat`" && msbuild `"$root\HavoHTX.dproj`" /t:Build /p:Config=Release /p:Platform=Win64 /v:minimal /nologo"
 if ($LASTEXITCODE -ne 0) { throw "Сборка не удалась ($LASTEXITCODE)" }
 
-# 2. Состав: программа, Skia (без неё не запустится), README
+# 2. Состав: программа, Skia (без неё не запустится), README, лицензия
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item (Join-Path $root 'Win64\Release\HavoHTX.exe') $stage
 Copy-Item (Join-Path $Studio 'Redist\win64\sk4d.dll') $stage
 Copy-Item (Join-Path $PSScriptRoot 'README.txt') $stage
+Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE.txt')
 
 # 3. Архив: внутри — папка с именем релиза
 if (Test-Path $zip) { Remove-Item $zip -Force }
