@@ -76,6 +76,9 @@ uses
   {$IFDEF MSWINDOWS}
   Havo.Audio.Wasapi,
   {$ENDIF}
+  {$IF Defined(MACOS) and not Defined(IOS)}
+  Havo.Audio.Mac,
+  {$ENDIF}
   System.Math;
 
 function CreatePlatformOutput(const AMixer: TAudioMixer): TAudioOutput;
@@ -83,7 +86,11 @@ begin
   {$IFDEF MSWINDOWS}
   Result := TWasapiOutput.Create(AMixer);
   {$ELSE}
+  {$IF Defined(MACOS) and not Defined(IOS)}
+  Result := TMacAudioOutput.Create(AMixer);
+  {$ELSE}
   Result := nil;
+  {$ENDIF}
   {$ENDIF}
 end;
 

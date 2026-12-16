@@ -45,6 +45,11 @@ type
     FSettingsForm: TSettingsForm;
     {$IF Defined(MACOS) and not Defined(IOS)}
     FMacMenu: THavoMacMenu;
+    FExtraScreens: TArray<TfrmMain>;
+    FLastReport: TWeatherReport;
+    FHasReport: Boolean;
+    procedure UpdateScreens;
+    procedure MirrorWeather(const AMain: TfrmMain; const AInitial: Boolean);
     procedure MacCommand(ATag: Integer);
     {$ENDIF}
     {$IFDEF MSWINDOWS}
@@ -94,11 +99,12 @@ begin
   {$IF Defined(MACOS) and not Defined(IOS)}
   // Keep the overlay in the desktop Space instead of entering native full screen.
   Position := TFormPosition.Designed;
-  SetBounds(0, 0, Round(Screen.Width), Round(Screen.Height));
+  if not (Owner is TfrmMain) then
+    SetBounds(Screen.Displays[0].Bounds.Round);
   {$ELSE}
   FullScreen := True;
   {$ENDIF}
-  Randomize;
+  if not (Owner is TfrmMain) then Randomize;
   FScene := TWeatherScene.Create;
   FDirector := TWeatherDirector.Create(FScene);
   // Порядок добавления — порядок рисования: фон и дымка снизу, частицы сверху.
@@ -120,6 +126,24 @@ begin
   // Иней — на «стекле», поверх всей погоды
   FDirector.Register(lkFrost, FScene.Add(TFrostLayer.Create));
   FAqiBadge := FScene.Add(TAqiIndicator.Create);
+  // Один холст Skia на весь экран. Кадры приходят от системы анимации FMX
+  // (без TTimer и OnIdle), скорость считается по реальному времени.
+  FSnowBox := TSkAnimatedPaintBox.Create(Self);
+  FSnowBox.Parent := Self;
+  FSnowBox.Align := TAlignLayout.Contents;
+  FSnowBox.HitTest := False;
+  FSnowBox.Animation.Loop := True;
+  FSnowBox.OnAnimationDraw := SnowBoxAnimationDraw;
+
+  {$IF Defined(MACOS) and not Defined(IOS)}
+  // Additional windows own only their viewport and animation.
+  if Owner is TfrmMain then
+  begin
+    FClock := TStopwatch.StartNew;
+    MirrorWeather(TfrmMain(Owner), True);
+    Exit;
+  end;
+  {$ENDIF}
   FDirector.OnChange := SyncTray; // демо сменило погоду
   FSound := TWeatherSound.Create(FDirector, FScene);
   FProvider := TOpenMeteoProvider.Create;
@@ -130,15 +154,6 @@ begin
     end);
   FSettings.Load;
   ApplySettings(FSettings, 0, True);
-
-  // Один холст Skia на весь экран. Кадры приходят от системы анимации FMX
-  // (без TTimer и OnIdle), скорость считается по реальному времени.
-  FSnowBox := TSkAnimatedPaintBox.Create(Self);
-  FSnowBox.Parent := Self;
-  FSnowBox.Align := TAlignLayout.Contents;
-  FSnowBox.HitTest := False;
-  FSnowBox.Animation.Loop := True;
-  FSnowBox.OnAnimationDraw := SnowBoxAnimationDraw;
 
   {$IFDEF MSWINDOWS}
   FTray := TSnowTray.Create('HavoHTX');
@@ -189,6 +204,8 @@ begin
   FTray.Free;
   {$ENDIF}
   {$IF Defined(MACOS) and not Defined(IOS)}
+  for var Extra in FExtraScreens do Extra.Free;
+  FExtraScreens := nil;
   FreeAndNil(FMacMenu);
   {$ENDIF}
   FDirector.Free;
@@ -260,6 +277,55 @@ end;
 {$ENDIF}
 
 {$IF Defined(MACOS) and not Defined(IOS)}
+procedure TfrmMain.MirrorWeather(const AMain: TfrmMain; const AInitial: Boolean);
+begin
+  FPaused := AMain.FPaused;
+  FSettings := AMain.FSettings;
+  FDirector.Mode := FSettings.Mode;
+  if AMain.FHasReport and (FSettings.Mode = wmOnline) then
+    FDirector.ApplyReport(AMain.FLastReport)
+  else
+    FDirector.ForgetReport;
+  var Fade: Single := 1;
+  if AInitial then Fade := 0;
+  FDirector.SetIntensity(FSettings.Intensity / 100, Fade);
+  FDirector.SetOverlays(FSettings.Overlays, Fade);
+  FDirector.SetPreset(AMain.FDirector.Preset, Fade);
+  FAqiBadge.FadeTo(IfThen(FSettings.ShowAqi, 1, 0), Fade);
+end;
+
+procedure TfrmMain.UpdateScreens;
+begin
+  var Count := Screen.DisplayCount;
+  if Count < 1 then Exit;
+  while Length(FExtraScreens) > Count - 1 do
+  begin
+    FExtraScreens[High(FExtraScreens)].Free;
+    SetLength(FExtraScreens, Length(FExtraScreens) - 1);
+  end;
+  for var I := 0 to Count - 1 do
+  begin
+    var Bounds := Screen.Displays[I].Bounds.Round;
+    var Overlay := Self;
+    if I > 0 then
+    begin
+      if I > Length(FExtraScreens) then
+      begin
+        Overlay := TfrmMain.Create(Self);
+        SetLength(FExtraScreens, I);
+        FExtraScreens[I - 1] := Overlay;
+        Overlay.SetBounds(Bounds);
+        Overlay.Show;
+      end
+      else
+        Overlay := FExtraScreens[I - 1];
+    end;
+    if (Overlay.Left <> Bounds.Left) or (Overlay.Top <> Bounds.Top) or
+       (Overlay.Width <> Bounds.Width) or (Overlay.Height <> Bounds.Height) then
+      Overlay.SetBounds(Bounds);
+  end;
+end;
+
 procedure TfrmMain.MacCommand(ATag: Integer);
 begin
   case ATag of
@@ -273,7 +339,11 @@ begin
         TNSApplication.Wrap(TNSApplication.OCClass.sharedApplication).activateIgnoringOtherApps(True);
         ShowSettingsForm;
       end;
-    cmdClear: FScene.Cover.Clear;
+    cmdClear:
+      begin
+        FScene.Cover.Clear;
+        for var Extra in FExtraScreens do Extra.FScene.Cover.Clear;
+      end;
     cmdExit: TThread.ForceQueue(nil, procedure begin Application.Terminate; end);
     cmdDemo, 0..Ord(High(TWeatherPreset)):
       begin
@@ -373,7 +443,12 @@ begin
     or (FSettings.Latitude <> Old.Latitude) or (FSettings.Longitude <> Old.Longitude) then
   begin
     if (FSettings.City <> Old.City) and not AInitial then
+    begin
+      {$IF Defined(MACOS) and not Defined(IOS)}
+      FHasReport := False;
+      {$ENDIF}
       FDirector.ForgetReport;
+    end;
     // Назад в оффлайн — вернуть выбранную вручную погоду
     if (FSettings.Mode = wmOffline) and (Old.Mode = wmOnline) and not AInitial then
       FDirector.SetPreset(FSettings.Weather, AFadeSeconds);
@@ -397,6 +472,7 @@ end;
 procedure TfrmMain.SyncTray;
 begin
   {$IF Defined(MACOS) and not Defined(IOS)}
+  for var Extra in FExtraScreens do Extra.MirrorWeather(Self, False);
   if FMacMenu <> nil then
     FMacMenu.Sync(FDirector.Preset, FPaused, FDirector.Demo, FSettings.Mode = wmOnline);
   {$ENDIF}
@@ -419,6 +495,9 @@ begin
   if FPowerTimer < PowerInterval then
     Exit;
   FPowerTimer := 0;
+  {$IF Defined(MACOS) and not Defined(IOS)}
+  UpdateScreens;
+  {$ENDIF}
   {$IFDEF MSWINDOWS}
   FPower.CheckBusy;
   {$ENDIF}
@@ -488,6 +567,10 @@ begin
     WeatherCodeText(AReport.WeatherCode);
   if AReport.Aqi >= 0 then
     FReportText := FReportText + ', ИКВ ' + IntToStr(AReport.Aqi);
+  {$IF Defined(MACOS) and not Defined(IOS)}
+  FLastReport := AReport;
+  FHasReport := True;
+  {$ENDIF}
   FDirector.ApplyReport(AReport);   // через OnChange обновит и меню трея
   {$IFDEF MSWINDOWS}
   if FTray <> nil then
@@ -541,7 +624,7 @@ begin
   if not FPaused then
   begin
     FDirector.Update(DeltaTime);
-    FSound.Update(DeltaTime);
+    if FSound <> nil then FSound.Update(DeltaTime);
   end;
   FScene.Update(DeltaTime, FPaused);
   FScene.Draw(ACanvas);
