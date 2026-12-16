@@ -18,7 +18,8 @@ type
     MaxFps: Integer;         // 15, 20 или 30
     MouseClear: Boolean;     // этап 3
     MouseRadius: Integer;    // px, этап 3
-    Sound: Boolean;          // этап 5
+    Sound: Boolean;          // звуки погоды
+    Volume: Integer;         // 0..100, %
     class function Default: TSettings; static;
     class function FileName: string; static;
     procedure Load;
@@ -48,6 +49,7 @@ begin
   Result.MouseClear := False;
   Result.MouseRadius := 120;
   Result.Sound := False;
+  Result.Volume := 60;
 end;
 
 class function TSettings.FileName: string;
@@ -76,6 +78,7 @@ begin
     MouseClear := Ini.ReadBool(SectionApp, 'MouseClear', MouseClear);
     MouseRadius := EnsureRange(Ini.ReadInteger(SectionApp, 'MouseRadius', MouseRadius), 40, 400);
     Sound := Ini.ReadBool(SectionApp, 'Sound', Sound);
+    Volume := EnsureRange(Ini.ReadInteger(SectionApp, 'Volume', Volume), 0, 100);
   finally
     Ini.Free;
   end;
@@ -97,6 +100,7 @@ begin
     Ini.WriteBool(SectionApp, 'MouseClear', MouseClear);
     Ini.WriteInteger(SectionApp, 'MouseRadius', MouseRadius);
     Ini.WriteBool(SectionApp, 'Sound', Sound);
+    Ini.WriteInteger(SectionApp, 'Volume', Volume);
     Ini.UpdateFile;
   finally
     Ini.Free;

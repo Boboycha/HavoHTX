@@ -52,6 +52,7 @@ type
     FMain: TArray<TPointF>;
     FBranch: TArray<TPointF>;
     FTimer, FAge: Single;
+    FStrikes: Integer;
     FGlowPaint, FCorePaint, FFlashPaint: ISkPaint;
     procedure Strike;
     procedure Displace(var APoints: TArray<TPointF>; const ALo, AHi: Integer; const ASpread: Single);
@@ -61,6 +62,8 @@ type
     procedure DoDraw(const ACanvas: ISkCanvas); override;
   public
     constructor Create(const AIntensity: Single = 0);
+    /// Счётчик разрядов: звук грома следит за ним
+    property Strikes: Integer read FStrikes;
   end;
 
   THailLayer = class(TWeatherLayer)
@@ -263,6 +266,7 @@ begin
     FBranch[0].Y + Bottom * (0.2 + Random * 0.25));
   Displace(FBranch, 0, High(FBranch), Spread * 0.5);
   FAge := 0;
+  Inc(FStrikes);
 end;
 
 procedure TLightningLayer.DoViewport(const AWidth, AHeight: Single);

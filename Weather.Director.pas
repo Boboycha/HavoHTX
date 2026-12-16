@@ -37,6 +37,8 @@ type
     procedure ApplyReport(const AReport: TWeatherReport);
     /// Раз в кадр, кроме паузы: ведёт демо
     procedure Update(const ADeltaTime: Single);
+    /// Слой погоды по виду; nil — не зарегистрирован
+    function Layer(const AKind: TLayerKind): TWeatherLayer;
     property Mode: TWeatherMode read FMode write FMode;
     property Preset: TWeatherPreset read FPreset;
     property Demo: Boolean read FDemo write SetDemo;
@@ -116,6 +118,11 @@ begin
       if FLayers[Kind] <> nil then
         FLayers[Kind].FadeTo(EnsureRange((AReport.Aqi - 50) / 150, 0, 1) * FIntensity, DemoFade);
   Changed;
+end;
+
+function TWeatherDirector.Layer(const AKind: TLayerKind): TWeatherLayer;
+begin
+  Result := FLayers[AKind];
 end;
 
 procedure TWeatherDirector.Update(const ADeltaTime: Single);

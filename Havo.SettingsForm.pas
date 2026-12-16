@@ -25,6 +25,7 @@ type
     FMouse: TCheckBox;
     FRadius: TTrackBar;
     FSound: TCheckBox;
+    FVolume: TTrackBar;
     FTop: Single;
     function AddLabel(const AText: string; const AHeader: Boolean = False): TLabel;
     function AddCheck(const AText: string): TCheckBox;
@@ -166,8 +167,10 @@ begin
   FTop := FTop + RowH;
 
   AddLabel('Звук', True);
-  FSound := AddCheck('Звуки погоды (скоро)');
-  FSound.Enabled := False;
+  FSound := AddCheck('Звуки погоды');
+  AddLabel('Громкость');
+  FVolume := AddTrack(100);
+  FTop := FTop + RowH;
 
   FTop := FTop + 12;
   CloseButton := TButton.Create(Self);
@@ -200,6 +203,7 @@ begin
     FMouse.IsChecked := FSettings.MouseClear;
     FRadius.Value := FSettings.MouseRadius;
     FSound.IsChecked := FSettings.Sound;
+    FVolume.Value := FSettings.Volume;
   finally
     FLoading := False;
   end;
@@ -224,6 +228,7 @@ begin
   FSettings.MouseClear := FMouse.IsChecked;
   FSettings.MouseRadius := Round(FRadius.Value);
   FSettings.Sound := FSound.IsChecked;
+  FSettings.Volume := Round(FVolume.Value);
   if Assigned(FOnChange) then
     FOnChange(FSettings);
 end;

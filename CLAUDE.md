@@ -71,6 +71,9 @@ MSYS_NO_PATHCONV=1 "/d/Progs/Embarcadero/Studio/37.0/bin/dcc64.exe" -B -Q \
 | `Weather.Air` | ИКВ: `TSmogLayer` (цвет по категории US AQI), `TParticlesLayer` (PM), `TAqiIndicator` (табличка в углу: ИКВ и температура, по настройке) |
 | `Weather.Rain` | осадки: `TRainLayer` (штрихи и брызги), `TLightningLayer` (молния и вспышка), `THailLayer` (град) |
 | `Weather.Sky` | небо и холод: `TFogLayer`, `TCloudsLayer`, `TFrostLayer` (иней из углов), `TAuroraLayer` (сияние) |
+| `Havo.Audio` | микшер готовых петель (без блокировок между потоками), сменный вывод `TAudioOutput` |
+| `Havo.Audio.Wasapi` | вывод через WASAPI напрямую: свой поток, длинный буфер, переоткрытие при смене устройства |
+| `Weather.Sound` | синтез звуков погоды и громкости по силе слоёв; гром — по счётчику разрядов молнии |
 | `Snowfall.Taskbar` | положение панели задач (`SHAppBarMessage`) в логических px |
 | `Snowfall.Tray` | значок в трее и меню: Настройки…, Погода ▸, Демо ▸ (смена по кругу, добавить снежинку, растопить сугроб), Пауза, Выход |
 | `Snowfall.Power` | автопауза и батарея: блокировка, экран, питание — события Windows; полноэкранное приложение — опрос раз в 1 с |

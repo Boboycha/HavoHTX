@@ -5,7 +5,7 @@ interface
 uses
   System.SysUtils, System.Types, System.UITypes, System.Classes, System.Diagnostics,
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Skia, System.Skia,
-  FMX.DisplayLink, Weather.Presets, Weather.Scene, Snowfall.Engine, Weather.Director, Weather.Heat, Weather.Air, Weather.Rain, Weather.Sky,
+  FMX.DisplayLink, Weather.Presets, Weather.Scene, Snowfall.Engine, Weather.Director, Weather.Heat, Weather.Air, Weather.Rain, Weather.Sky, Weather.Sound,
   Havo.Settings
   {$IFDEF MSWINDOWS}, Snowfall.Tray, Snowfall.Power, Havo.SettingsForm{$ENDIF};
 
@@ -28,6 +28,7 @@ type
     FScene: TWeatherScene;
     FSnow: TSnowfall;      // принадлежит сцене
     FDirector: TWeatherDirector;
+    FSound: TWeatherSound;
     FAqiBadge: TAqiIndicator; // принадлежит сцене; включается настройкой, не погодой
     FSnowBox: TSkAnimatedPaintBox;
     FClock: TStopwatch;
@@ -49,6 +50,7 @@ type
     {$ENDIF}
     procedure DisplayTick(const ATime, ADeltaTime: Double);
     procedure ApplyFrameRate;
+    procedure UpdateSound;
     procedure ApplySettings(const ASettings: TSettings; const AFadeSeconds: Single;
       const AInitial: Boolean = False);
     procedure SettingsChangedOutside;
@@ -99,6 +101,7 @@ begin
   FDirector.Register(lkFrost, FScene.Add(TFrostLayer.Create));
   FAqiBadge := FScene.Add(TAqiIndicator.Create);
   FDirector.OnChange := SyncTray; // демо сменило погоду
+  FSound := TWeatherSound.Create(FDirector, FScene);
   FSettings.Load;
   ApplySettings(FSettings, 0, True);
 
@@ -144,6 +147,7 @@ end;
 
 procedure TfrmMain.FormDestroy(Sender: TObject);
 begin
+  FSound.Free;             // первым: звуковой поток читает слои сцены
   if FDisplayLink <> nil then
     FDisplayLink.Unsubscribe(DisplayTick);
   {$IFDEF MSWINDOWS}
@@ -178,7 +182,11 @@ end;
 procedure TfrmMain.TrayCommand(ACommand: TTrayCommand);
 begin
   case ACommand of
-    tcPause:      FPaused := FTray.Paused;
+    tcPause:
+      begin
+        FPaused := FTray.Paused;
+        UpdateSound;
+      end;
     tcSettings:   ShowSettingsForm;
     tcDemo:
       begin
@@ -214,6 +222,7 @@ begin
   if Away <> FAway then
   begin
     FAway := Away;
+    UpdateSound;
     // Скрыть, а не просто остановить: окно поверх всего не должно лежать
     // на игре или презентации. Показ без активации — фокус не отнимаем
     FSnowBox.Animation.Enabled := not Away;
@@ -260,6 +269,8 @@ begin
     FDirector.SetPreset(FSettings.Weather, AFadeSeconds);
   if AInitial or (FSettings.ShowAqi <> Old.ShowAqi) then
     FAqiBadge.FadeTo(IfThen(FSettings.ShowAqi, 1, 0), AFadeSeconds);
+  FSound.Volume := FSettings.Volume / 100;
+  UpdateSound;
   SyncTray;
   ApplyFrameRate;
 end;
@@ -314,6 +325,13 @@ begin
   {$ENDIF}
 end;
 
+procedure TfrmMain.UpdateSound;
+begin
+  // Звук молчит и не держит устройство, когда погоду не видно
+  FSound.Enabled := FSettings.Sound and not FPaused
+    {$IFDEF MSWINDOWS} and not FAway{$ENDIF};
+end;
+
 procedure TfrmMain.SnowBoxAnimationDraw(ASender: TObject; const ACanvas: ISkCanvas;
   const ADest: TRectF; const AProgress: Double; const AOpacity: Single);
 var
@@ -331,7 +349,10 @@ begin
   else
     FScene.SetCursor(TPointF.Zero, 0);
   if not FPaused then
+  begin
     FDirector.Update(DeltaTime);
+    FSound.Update(DeltaTime);
+  end;
   FScene.Update(DeltaTime, FPaused);
   FScene.Draw(ACanvas);
 end;
