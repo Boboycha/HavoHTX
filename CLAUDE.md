@@ -22,6 +22,13 @@ MSYS_NO_PATHCONV=1 "/d/Progs/Embarcadero/Studio/37.0/bin/dcc64.exe" -B -Q \
 ```
 Без `MSYS_NO_PATHCONV=1` Git Bash портит пути `-E`/`-NU`.
 
+## Релиз
+- `powershell -ExecutionPolicy Bypass -File Packaging\make-release.ps1 -Version X.Y.Z` → `dist\HavoHTX-X.Y.Z-win64.zip`
+  (exe + `sk4d.dll` из `Redist\win64` + `Packaging\README.txt`). Версию поднять и в `VerInfo_Keys` .dproj.
+- **`sk4d.dll` обязательна рядом с exe**: здесь она находится только через PATH (bin64 RAD Studio).
+  Проверять релиз распакованным, с PATH без Embarcadero.
+- Данные Open-Meteo — CC BY 4.0: подпись источника в настройках и README не убирать.
+
 ## Проверка
 - Запуск exe, ожидание 3 с, затем замер `TotalProcessorTime` за 5 с (PowerShell) и скриншот
 - `HavoHTX.exe -settings` сразу открывает окно настроек (меню трея из скрипта не открыть: не слать нажатия клавиш вслепую).
@@ -77,6 +84,7 @@ MSYS_NO_PATHCONV=1 "/d/Progs/Embarcadero/Studio/37.0/bin/dcc64.exe" -B -Q \
 | `Weather.Online` | Open-Meteo: погода, воздух, поиск города; фоновое обновление `TWeatherUpdater`; кэш `report.ini` |
 | `Snowfall.Taskbar` | положение панели задач (`SHAppBarMessage`) в логических px |
 | `Snowfall.Tray` | значок в трее и меню: погода сейчас (онлайн), Оффлайн/Онлайн, Погода, Менять по кругу, Растопить сугроб, Пауза, Настройки, Выход |
+| `Havo.Instance` | один экземпляр (второй запуск открывает настройки первого), автозапуск через HKCU\...\Run |
 | `Snowfall.Power` | автопауза и батарея: блокировка, экран, питание — события Windows; полноэкранное приложение — опрос раз в 1 с |
 | `Havo.Settings` | `TSettings`: режим, эффекты, интенсивность, частота кадров, мышь, звук; `%APPDATA%\HavoHTX\settings.ini` |
 | `Havo.SettingsForm` | окно настроек (строится в коде, без .fmx): применяет сразу, пишет файл при закрытии |

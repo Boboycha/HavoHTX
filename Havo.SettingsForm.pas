@@ -7,7 +7,8 @@ interface
 
 uses
   System.SysUtils, System.Classes, System.UITypes, FMX.Types, FMX.Forms, FMX.Controls,
-  FMX.StdCtrls, FMX.ListBox, FMX.Edit, Havo.Settings, Weather.Presets, Weather.Online;
+  FMX.StdCtrls, FMX.ListBox, FMX.Edit, Havo.Settings, Weather.Presets, Weather.Online
+  {$IFDEF MSWINDOWS}, Havo.Instance{$ENDIF};
 
 type
   TSettingsForm = class(TForm)
@@ -27,6 +28,7 @@ type
     FRadius: TTrackBar;
     FSound: TCheckBox;
     FVolume: TTrackBar;
+    FAutostart: TCheckBox;
     FCityEdit: TEdit;
     FFind: TButton;
     FCities: TComboBox;
@@ -139,6 +141,7 @@ end;
 procedure TSettingsForm.BuildUi;
 var
   CloseButton: TButton;
+  Credit: TLabel;
 begin
   FTop := Pad - 8;
 
@@ -209,6 +212,9 @@ begin
   FVolume := AddTrack(100);
   FTop := FTop + RowH;
 
+  AddLabel('Запуск', True);
+  FAutostart := AddCheck('Запускать вместе с Windows');
+
   FTop := FTop + 12;
   CloseButton := TButton.Create(Self);
   CloseButton.Parent := Self;
@@ -217,7 +223,14 @@ begin
   CloseButton.Cancel := True;
   CloseButton.Default := True;
   CloseButton.OnClick := CloseClick;
-
+  // Условие лицензии данных Open-Meteo (CC BY 4.0): указать источник
+  Credit := TLabel.Create(Self);
+  Credit.Parent := Self;
+  Credit.SetBounds(Pad, FTop + 6, FormW - 2 * Pad - 110, 20);
+  Credit.Text := 'Погода: Open-Meteo.com (CC BY 4.0)';
+  Credit.StyledSettings := Credit.StyledSettings - [TStyledSetting.Size, TStyledSetting.FontColor];
+  Credit.TextSettings.Font.Size := 11;
+  Credit.TextSettings.FontColor := TAlphaColors.Gray;
   ClientWidth := FormW;
   ClientHeight := Round(FTop + 30 + Pad);
 end;
@@ -244,6 +257,11 @@ begin
     FSound.IsChecked := FSettings.Sound;
     FVolume.Value := FSettings.Volume;
     FCityEdit.Text := FSettings.City;
+    {$IFDEF MSWINDOWS}
+    FAutostart.IsChecked := AutostartEnabled;
+    {$ELSE}
+    FAutostart.Enabled := False;
+    {$ENDIF}
     if not FSettings.HasPlace then
       FReport.Text := 'Найдите свой город';
     UpdateEnabled;
@@ -340,6 +358,14 @@ procedure TSettingsForm.ControlChanged(Sender: TObject);
 begin
   if FLoading then
     Exit;
+  {$IFDEF MSWINDOWS}
+  // Автозапуск хранится в реестре, не в settings.ini: пишем сразу
+  if Sender = FAutostart then
+  begin
+    SetAutostart(FAutostart.IsChecked);
+    Exit;
+  end;
+  {$ENDIF}
   if FOnline.IsChecked then
     FSettings.Mode := wmOnline
   else

@@ -29,3 +29,6 @@ __recovery/
 *.so
 *.apk
 *.aab
+
+# Release packages
+/dist/

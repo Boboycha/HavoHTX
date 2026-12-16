@@ -221,7 +221,7 @@
         <DCC_Namespace>Winapi;System.Win;Data.Win;Datasnap.Win;Web.Win;Soap.Win;Xml.Win;Bde;$(DCC_Namespace)</DCC_Namespace>
         <BT_BuildType>Debug</BT_BuildType>
         <VerInfo_IncludeVerInfo>true</VerInfo_IncludeVerInfo>
-        <VerInfo_Keys>CompanyName=;FileDescription=$(MSBuildProjectName);FileVersion=1.0.0.0;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProgramID=com.embarcadero.$(MSBuildProjectName);ProductName=$(MSBuildProjectName);ProductVersion=1.0.0.0;Comments=</VerInfo_Keys>
+        <VerInfo_Keys>CompanyName=TimHait;FileDescription=HavoHTX — погода на рабочем столе;FileVersion=1.0.0.0;InternalName=HavoHTX;LegalCopyright=© 2026 TimHait;LegalTrademarks=;OriginalFilename=HavoHTX.exe;ProgramID=com.timhait.havohtx;ProductName=HavoHTX;ProductVersion=1.0.0;Comments=Данные о погоде: Open-Meteo.com (CC BY 4.0)</VerInfo_Keys>
         <VerInfo_Locale>1033</VerInfo_Locale>
         <Manifest_File>$(BDS)\bin\default_app.manifest</Manifest_File>
         <UWP_DelphiLogo44>Icons\UWP\Logo_44.png</UWP_DelphiLogo44>
@@ -233,7 +233,7 @@
         <DCC_Namespace>Winapi;System.Win;Data.Win;Datasnap.Win;Web.Win;Soap.Win;Xml.Win;$(DCC_Namespace)</DCC_Namespace>
         <BT_BuildType>Debug</BT_BuildType>
         <VerInfo_IncludeVerInfo>true</VerInfo_IncludeVerInfo>
-        <VerInfo_Keys>CompanyName=;FileDescription=$(MSBuildProjectName);FileVersion=1.0.0.0;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProgramID=com.embarcadero.$(MSBuildProjectName);ProductName=$(MSBuildProjectName);ProductVersion=1.0.0.0;Comments=</VerInfo_Keys>
+        <VerInfo_Keys>CompanyName=TimHait;FileDescription=HavoHTX — погода на рабочем столе;FileVersion=1.0.0.0;InternalName=HavoHTX;LegalCopyright=© 2026 TimHait;LegalTrademarks=;OriginalFilename=HavoHTX.exe;ProgramID=com.timhait.havohtx;ProductName=HavoHTX;ProductVersion=1.0.0;Comments=Данные о погоде: Open-Meteo.com (CC BY 4.0)</VerInfo_Keys>
         <VerInfo_Locale>1033</VerInfo_Locale>
         <Manifest_File>$(BDS)\bin\default_app.manifest</Manifest_File>
         <UWP_DelphiLogo44>Icons\UWP\Logo_44.png</UWP_DelphiLogo44>
@@ -294,6 +294,7 @@
         <DCCReference Include="Snowfall.Taskbar.pas"/>
         <DCCReference Include="Snowfall.Tray.pas"/>
         <DCCReference Include="Snowfall.Power.pas"/>
+        <DCCReference Include="Havo.Instance.pas"/>
         <DCCReference Include="Havo.Settings.pas"/>
         <DCCReference Include="Havo.SettingsForm.pas"/>
         <DCCReference Include="frmMainUnit.pas">

@@ -8,7 +8,7 @@ interface
 {$IFDEF MSWINDOWS}
 
 uses
-  Winapi.Windows, Winapi.Messages, Winapi.ShellAPI, System.Classes, System.SysUtils;
+  Winapi.Windows, Winapi.Messages, Winapi.ShellAPI, System.Classes, System.SysUtils, Havo.Instance;
 
 type
   TTrayCommand = (tcSettings, tcDemo, tcClearDrift, tcPause, tcOffline, tcOnline, tcExit);
@@ -181,6 +181,13 @@ begin
       WM_LBUTTONUP, WM_RBUTTONUP:
         ShowMenu;
     end;
+    AMsg.Result := 0;
+  end
+  else if AMsg.Msg = ShowSettingsMessage then
+  begin
+    // Второй запуск программы: вместо второго окна погоды — настройки
+    if Assigned(FOnCommand) then
+      FOnCommand(tcSettings);
     AMsg.Result := 0;
   end
   else if (FTaskbarCreated <> 0) and (AMsg.Msg = FTaskbarCreated) then

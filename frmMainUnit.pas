@@ -186,13 +186,26 @@ end;
 procedure TfrmMain.MakeClickThrough;
 var
   Wnd: HWND;
+  App: HWND;
 begin
+  // Кнопку на панели задач даёт скрытое окно приложения FMX (WS_EX_APPWINDOW),
+  // а не форма: делаем его «инструментом». Стиль меняется у скрытого окна
+  App := ApplicationHWND;
+  if App <> 0 then
+  begin
+    ShowWindow(App, SW_HIDE);
+    SetWindowLongPtr(App, GWL_EXSTYLE,
+      GetWindowLongPtr(App, GWL_EXSTYLE) and not WS_EX_APPWINDOW or WS_EX_TOOLWINDOW);
+    ShowWindow(App, SW_SHOWNA);
+  end;
   // Окно поверх всего экрана не должно мешать работать: клики уходят
   // в окна под ним, фокус оно не забирает
   Wnd := FormToHWND(Self);
   if Wnd <> 0 then
     SetWindowLongPtr(Wnd, GWL_EXSTYLE, GetWindowLongPtr(Wnd, GWL_EXSTYLE)
-      or WS_EX_LAYERED or WS_EX_TRANSPARENT or WS_EX_NOACTIVATE);
+      or WS_EX_LAYERED or WS_EX_TRANSPARENT or WS_EX_NOACTIVATE
+      // Без кнопки на панели задач и в Alt+Tab: управление — из трея
+      or WS_EX_TOOLWINDOW);
 end;
 
 procedure TfrmMain.TrayCommand(ACommand: TTrayCommand);
